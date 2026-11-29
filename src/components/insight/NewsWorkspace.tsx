@@ -259,6 +259,18 @@ function toFormState(item?: NewsItem | null): NewsFormState {
   };
 }
 
+function chartLabelIndices(totalPoints: number, maxLabels = 10): Set<number> {
+  if (totalPoints <= maxLabels) {
+    return new Set(Array.from({ length: totalPoints }, (_, index) => index));
+  }
+
+  return new Set(
+    Array.from({ length: maxLabels }, (_, index) =>
+      Math.round((index * (totalPoints - 1)) / (maxLabels - 1)),
+    ),
+  );
+}
+
 function SnapshotTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
   const width = 760;
   const height = 260;
@@ -269,6 +281,7 @@ function SnapshotTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
     snapshots.length <= 1 ? width / 2 : padding + (index / (snapshots.length - 1)) * plotWidth;
   const y = (value: number | null | undefined) =>
     padding + ((100 - Math.max(0, Math.min(100, value ?? 0))) / 100) * plotHeight;
+  const visibleRoundLabels = chartLabelIndices(snapshots.length);
   const series = [
     { key: "positive_percentage" as const, label: "Positive", color: "#059669" },
     { key: "negative_percentage" as const, label: "Negative", color: "#e11d48" },
@@ -338,17 +351,19 @@ function SnapshotTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
               </g>
             );
           })}
-          {snapshots.map((snapshot, index) => (
-            <text
-              key={snapshot.id}
-              x={x(index)}
-              y={height - 8}
-              textAnchor="middle"
-              className="fill-muted-foreground text-[10px]"
-            >
-              R{snapshot.round_number}
-            </text>
-          ))}
+          {snapshots.map((snapshot, index) =>
+            visibleRoundLabels.has(index) ? (
+              <text
+                key={snapshot.id}
+                x={x(index)}
+                y={height - 8}
+                textAnchor="middle"
+                className="fill-muted-foreground text-[10px]"
+              >
+                R{snapshot.round_number}
+              </text>
+            ) : null,
+          )}
         </svg>
       </div>
     </div>
@@ -464,11 +479,12 @@ function ReactionTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
   const delta = previous ? latest.total - previous.total : null;
   const breakdowns = points.filter((point) => point.reactions);
   const displayedBreakdowns = breakdowns.slice(-12);
-  const labelEvery = Math.max(1, Math.ceil(points.length / 10));
+  const visibleRoundLabels = chartLabelIndices(points.length);
   const deltas = points.slice(1).map((point, index) => ({
     point,
     value: point.total - points[index].total,
   }));
+  const visibleDeltaLabels = chartLabelIndices(deltas.length);
   const deltaWidth = 760;
   const deltaHeight = 150;
   const deltaPadding = 42;
@@ -659,7 +675,7 @@ function ReactionTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
           })}
           {points.map((point, index) => (
             <g key={point.snapshot.id}>
-              {index === 0 || index === points.length - 1 || index % labelEvery === 0 ? (
+              {visibleRoundLabels.has(index) ? (
                 <text
                   x={x(index)}
                   y={height - 8}
@@ -713,14 +729,16 @@ function ReactionTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
                     >
                       <title>{`Round ${item.point.snapshot.round_number}: ${item.value >= 0 ? "+" : ""}${item.value.toLocaleString()} reactions\n${formatDate(item.point.snapshot.captured_at)}`}</title>
                     </rect>
-                    <text
-                      x={deltaX(index)}
-                      y={deltaHeight - 7}
-                      textAnchor="middle"
-                      className="fill-muted-foreground text-[10px]"
-                    >
-                      R{item.point.snapshot.round_number}
-                    </text>
+                    {visibleDeltaLabels.has(index) ? (
+                      <text
+                        x={deltaX(index)}
+                        y={deltaHeight - 7}
+                        textAnchor="middle"
+                        className="fill-muted-foreground text-[10px]"
+                      >
+                        R{item.point.snapshot.round_number}
+                      </text>
+                    ) : null}
                   </g>
                 );
               })}
