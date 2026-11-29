@@ -106,6 +106,7 @@ interface LinkEntry {
 }
 
 interface NewsFormState {
+  batch_name: string;
   title: string;
   link: string;
   source: string;
@@ -126,6 +127,7 @@ interface NewsFormState {
 }
 
 const emptyFormState: NewsFormState = {
+  batch_name: "",
   title: "",
   link: "",
   source: "",
@@ -218,6 +220,7 @@ type CreateSingleLinkPayload = AnalysisOptions & {
   comment_count?: number | null;
 };
 type CreateBulkLinksPayload = AnalysisOptions & {
+  batch_name: string;
   links: Array<{ link: string; comment_count?: number | null }>;
 };
 type FullNewsPayload = {
@@ -235,6 +238,7 @@ type CreateNewsPayload = CreateSingleLinkPayload | CreateBulkLinksPayload | Full
 function toFormState(item?: NewsItem | null): NewsFormState {
   if (!item) return emptyFormState;
   return {
+    batch_name: "",
     title: item.title ?? "",
     link: item.link ?? "",
     source: item.source ?? "",
@@ -489,7 +493,7 @@ function ReactionTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
       const reactionsOnly = current.filter((item) => item !== "total");
       const next = reactionsOnly.includes(key)
         ? reactionsOnly.filter((item) => item !== key)
-        : [...reactionsOnly, key].slice(-3);
+        : [...reactionsOnly, key];
 
       return next.length ? next : ["total"];
     });
@@ -546,6 +550,18 @@ function ReactionTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
             >
               Σ Total
             </button>
+            <button
+              type="button"
+              aria-pressed={selectedSeries.length === reactionSeries.length}
+              onClick={() => setSelectedSeries(reactionSeries.map((reaction) => reaction.key))}
+              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                selectedSeries.length === reactionSeries.length
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border bg-background text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              All reactions
+            </button>
             {reactionSeries.map((reaction) => {
               const active = selectedSeries.includes(reaction.key);
               return (
@@ -567,7 +583,8 @@ function ReactionTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
             })}
           </div>
           <p className="text-xs text-muted-foreground">
-            Select up to three reaction types to compare. Choose Total to reset the chart.
+            Select any number of reaction types to compare, or choose All reactions. Choose Total to
+            reset the chart.
           </p>
         </div>
       ) : null}
@@ -1594,6 +1611,11 @@ export default function NewsWorkspace() {
         return;
       }
 
+      if (validEntries.length > 1 && !form.batch_name.trim()) {
+        toast.error("Please enter a title for this batch analysis.");
+        return;
+      }
+
       const payload: CreateNewsPayload =
         validEntries.length === 1
           ? {
@@ -1608,6 +1630,7 @@ export default function NewsWorkspace() {
                 : {}),
             }
           : {
+              batch_name: form.batch_name.trim(),
               links: validEntries.map((e) => ({
                 link: e.url,
                 comment_count: e.commentCount,
@@ -2135,6 +2158,27 @@ export default function NewsWorkspace() {
                     otherwise, the count and reactions will be derived automatically from the
                     scrape.
                   </p>
+                  {form.linkEntries.length > 1 ? (
+                    <div className="space-y-2 rounded-2xl border border-primary/20 bg-primary/5 p-4">
+                      <Label htmlFor="batch-name">Batch title</Label>
+                      <Input
+                        id="batch-name"
+                        value={form.batch_name}
+                        onChange={(event) =>
+                          setForm((current) => ({
+                            ...current,
+                            batch_name: event.target.value,
+                          }))
+                        }
+                        maxLength={120}
+                        placeholder="Example: November campaign monitoring"
+                        required={form.linkEntries.filter((entry) => entry.url.trim()).length > 1}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        This title will identify the grouped analysis in the news feed.
+                      </p>
+                    </div>
+                  ) : null}
                   <div className="space-y-3">
                     {form.linkEntries.map((entry) => (
                       <div
