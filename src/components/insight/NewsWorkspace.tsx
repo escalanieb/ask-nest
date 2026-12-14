@@ -1906,11 +1906,11 @@ export default function NewsWorkspace() {
       {/* ── Submission origin filter ── */}
       <section className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-muted-foreground shrink-0">Added by</span>
+          <span className="text-sm font-medium text-muted-foreground shrink-0">Added via</span>
           {(
             [
-              { value: "all", label: "Everyone" },
-              { value: "manual", label: "Manually added" },
+              { value: "all", label: "All methods" },
+              { value: "manual", label: "Manual submission" },
               { value: "rss", label: "RSS automation" },
             ] as const
           ).map((origin) => (
@@ -1925,7 +1925,7 @@ export default function NewsWorkspace() {
           ))}
         </div>
         <p className="text-xs text-muted-foreground">
-          Manually added excludes every story created by an RSS automation.
+          Manual submission excludes every story created by an RSS automation.
         </p>
       </section>
 
