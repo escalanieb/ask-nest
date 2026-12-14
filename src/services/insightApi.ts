@@ -33,6 +33,54 @@ export function clearInsightToken(): void {
   localStorage.removeItem(STORAGE_KEY);
 }
 
+let insightTokenRequest: Promise<string> | null = null;
+
+/**
+ * Reuse an existing INSIGHT token or exchange the signed-in user's TALA token.
+ * This lets INSIGHT-backed screens authenticate without requiring a prior visit
+ * to the main INSIGHT page.
+ */
+export async function ensureInsightToken(): Promise<string> {
+  const existing = getInsightToken();
+  if (existing) return existing;
+
+  if (insightTokenRequest) return insightTokenRequest;
+
+  const talaToken = useAuthStore.getState().talaToken;
+  if (!talaToken) {
+    throw new Error("Sign in to INSIGHT to manage automatic analysis.");
+  }
+
+  insightTokenRequest = sessionFetch(`${getBaseUrl()}/auth/tala/token`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ tala_token: talaToken }),
+  })
+    .then(async (res) => {
+      if ([401, 403].includes(res.status)) {
+        window.dispatchEvent(new Event("insight-access-denied"));
+      }
+      if (!res.ok) {
+        const errorBody = await readErrorResponse(res);
+        throw new Error(errorBody.message || "INSIGHT authentication failed.");
+      }
+
+      const json = await res.json();
+      const token = json?.data?.token;
+      if (!token) throw new Error("INSIGHT authentication returned no access token.");
+      setInsightToken(token);
+      return token;
+    })
+    .finally(() => {
+      insightTokenRequest = null;
+    });
+
+  return insightTokenRequest;
+}
+
 async function readErrorResponse(res: Response) {
   const contentType = res.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {

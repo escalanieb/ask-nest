@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowRight, CheckCircle2, Clock3, Radio, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, Clock3, Radio, ShieldCheck, Zap } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertDialog,
@@ -29,7 +29,7 @@ import {
   type ReaderItem,
 } from "../../lib/rssReader";
 import type { RssFeed, RssFetchResult } from "../../services/api/rssFeedApi";
-import { getInsightToken } from "../../services/insightApi";
+import { ensureInsightToken, getInsightToken } from "../../services/insightApi";
 import {
   rssAutomationApi,
   type CreateRssAutomationInput,
@@ -50,7 +50,13 @@ export default function RssPage() {
   const [params, setParams] = useSearchParams();
   const view = params.get("view") === "analysis" ? "analysis" : "articles";
   const queryClient = useQueryClient();
-  const insightSignedIn = Boolean(getInsightToken());
+  const insightSessionQuery = useQuery({
+    queryKey: ["insight-session"],
+    queryFn: ensureInsightToken,
+    enabled: view === "analysis",
+    retry: false,
+  });
+  const insightSignedIn = Boolean(getInsightToken() || insightSessionQuery.data);
   const automationQuery = useQuery({
     queryKey: ["rss-automations"],
     queryFn: rssAutomationApi.list,
@@ -158,8 +164,9 @@ export default function RssPage() {
           feeds={feeds}
           automations={automations}
           automation={automation}
-          loading={feedsQuery.isLoading || automationQuery.isLoading}
+          loading={feedsQuery.isLoading || insightSessionQuery.isLoading || automationQuery.isLoading}
           signedIn={insightSignedIn}
+          accessError={insightSessionQuery.error instanceof Error ? insightSessionQuery.error.message : ""}
           saving={saveAutomation.isPending || createAutomation.isPending || removeAutomation.isPending}
           saveError={
             [saveAutomation.error, createAutomation.error, removeAutomation.error]
@@ -430,6 +437,7 @@ function AutomaticAnalysisPanel({
   automation,
   loading,
   signedIn,
+  accessError,
   saving,
   saveError,
   onSelect,
@@ -442,6 +450,7 @@ function AutomaticAnalysisPanel({
   automation: RssAutomation | null;
   loading: boolean;
   signedIn: boolean;
+  accessError: string;
   saving: boolean;
   saveError: string;
   onSelect: (id: number) => void;
@@ -478,32 +487,38 @@ function AutomaticAnalysisPanel({
       <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
         <label className="text-sm font-medium text-slate-700">
           Analysis feed
-          <select
-            value={automation?.id ?? ""}
-            onChange={(event) => onSelect(Number(event.target.value))}
-            disabled={!signedIn || automations.length === 0}
-            className="mt-2 h-11 w-full rounded-xl border border-slate-300 bg-white px-3"
-          >
-            {automations.length === 0 && <option value="">No automated feeds yet</option>}
-            {automations.map((item) => (
-              <option key={item.id} value={item.id}>{item.name}</option>
-            ))}
-          </select>
+          <div className="relative mt-2">
+            <select
+              value={automation?.id ?? ""}
+              onChange={(event) => onSelect(Number(event.target.value))}
+              disabled={!signedIn || automations.length === 0}
+              className="h-11 w-full appearance-none rounded-xl border border-slate-300 bg-white px-3 pr-11 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
+            >
+              {automations.length === 0 && <option value="">No automated feeds yet</option>}
+              {automations.map((item) => (
+                <option key={item.id} value={item.id}>{item.name}</option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
+          </div>
         </label>
         <div className="flex flex-wrap items-end gap-2">
           <label className="min-w-56 text-sm font-medium text-slate-700">
             Add from RSS Feeds
-            <select
-              value={addFeedId}
-              onChange={(event) => setAddFeedId(event.target.value)}
-              disabled={!signedIn || availableFeeds.length === 0}
-              className="mt-2 h-11 w-full rounded-xl border border-slate-300 bg-white px-3"
-            >
-              <option value="">Select a feed</option>
-              {availableFeeds.map((candidate) => (
-                <option key={candidate.id} value={candidate.id}>{candidate.name}</option>
-              ))}
-            </select>
+            <div className="relative mt-2">
+              <select
+                value={addFeedId}
+                onChange={(event) => setAddFeedId(event.target.value)}
+                disabled={!signedIn || availableFeeds.length === 0}
+                className="h-11 w-full appearance-none rounded-xl border border-slate-300 bg-white px-3 pr-11 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
+              >
+                <option value="">Select a feed</option>
+                {availableFeeds.map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>{candidate.name}</option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
+            </div>
           </label>
           <Button
             disabled={!addFeedId || saving}
@@ -516,6 +531,16 @@ function AutomaticAnalysisPanel({
           </Button>
         </div>
       </div>
+      {!signedIn && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span>{accessError || "Connecting to INSIGHT…"}</span>
+          {accessError && (
+            <a href="/insight" className="font-semibold underline underline-offset-2">
+              Open INSIGHT sign-in
+            </a>
+          )}
+        </div>
+      )}
       {availableFeeds.length === 0 && signedIn && (
         <p className="mt-3 text-xs text-slate-500">
           Every RSS feed already has an automation. Add another feed in the Articles tab first.
