@@ -67,11 +67,12 @@ export interface NewsItem {
   scrape_comment_count?: number | null;
   sampling_applied?: boolean | null;
   source_type?: string | null;
+  origin_type?: "manual" | "rss" | null;
   like_count?: number | null;
   like_count_only?: boolean | null;
   share_count?: number | null;
   reactions?: ReactionCounts | null;
-  user_id: number;
+  user_id: number | null;
   created_at: string;
   updated_at: string;
   status: "scraping" | "done" | "failed";

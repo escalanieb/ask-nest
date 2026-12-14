@@ -1114,7 +1114,7 @@ export default function NewsWorkspace() {
         per_page: String(pagination.pageSize),
       });
       if (analysisFilter !== "all") params.set("analysis_type", analysisFilter);
-      if (originFilter !== "all") params.set("source_type", originFilter);
+      if (originFilter !== "all") params.set("origin", originFilter);
       if (sourceFilter !== "all") params.set("source", sourceFilter);
       if (deferredSearch) params.set("q", deferredSearch);
       return insightFetch<PaginatedNewsFeedResponse>(`/news/feed?${params.toString()}`);
@@ -1904,26 +1904,29 @@ export default function NewsWorkspace() {
       </section>
 
       {/* ── Submission origin filter ── */}
-      <section className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium text-muted-foreground shrink-0">Origin</span>
-        {(
-          [
-            { value: "all", label: "All origins" },
-            { value: "manual", label: "Manual" },
-            { value: "rss", label: "RSS Feeds" },
-          ] as const
-        ).map((origin) => (
-          <Button
-            key={origin.value}
-            variant={originFilter === origin.value ? "default" : "outline"}
-            onClick={() => {
-              setFeedFilters(origin.value, "all");
-            }}
-            className="rounded-full px-4"
-          >
-            {origin.label}
-          </Button>
-        ))}
+      <section className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-medium text-muted-foreground shrink-0">Added by</span>
+          {(
+            [
+              { value: "all", label: "Everyone" },
+              { value: "manual", label: "Manually added" },
+              { value: "rss", label: "RSS automation" },
+            ] as const
+          ).map((origin) => (
+            <Button
+              key={origin.value}
+              variant={originFilter === origin.value ? "default" : "outline"}
+              onClick={() => setFeedFilters(origin.value, "all")}
+              className="rounded-full px-4"
+            >
+              {origin.label}
+            </Button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Manually added excludes every story created by an RSS automation.
+        </p>
       </section>
 
       {/* ── RSS feed filters ── */}
@@ -1951,7 +1954,7 @@ export default function NewsWorkspace() {
       )}
 
       {/* ── Manual/general source filters ── */}
-      {originFilter !== "rss" && sourceOptions.length > 0 && (
+      {originFilter === "manual" && sourceOptions.length > 0 && (
         <section className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-medium text-muted-foreground shrink-0">Source</span>
           <Button
