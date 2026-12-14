@@ -911,12 +911,12 @@ function NextRoundSchedule({
 
   if (compact) {
     return (
-      <div className="space-y-1">
+      <div className="min-w-0 space-y-1 overflow-hidden pr-2">
         <div className="flex items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-primary">
           <Clock3 className="size-3.5 shrink-0" />
           {remaining > 0 ? formatCountdown(remaining) : "Due now"}
         </div>
-        <p className="whitespace-nowrap text-[11px] text-muted-foreground">
+        <p className="truncate whitespace-nowrap text-[11px] text-muted-foreground">
           Round {latestSnapshot.round_number} · {formatShortDate(nextRoundAt)}
         </p>
       </div>
@@ -1602,9 +1602,9 @@ export default function NewsWorkspace() {
       columnHelper.display({
         id: "next_round",
         header: "Next round",
-        size: 170,
-        minSize: 155,
-        maxSize: 190,
+        size: 210,
+        minSize: 195,
+        maxSize: 230,
         cell: ({ row }) =>
           row.original.batch ? (
             <span className="text-xs text-muted-foreground">
