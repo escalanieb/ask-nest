@@ -37,8 +37,10 @@ import {
   Trash,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useSearchParams } from "react-router-dom";
 
 import { insightFetch, type InsightApiError } from "@/services/insightApi";
+import { rssAutomationApi } from "@/services/rssAutomationApi";
 import type {
   AnalysisBatch,
   AnalysisType,
@@ -1045,11 +1047,16 @@ function NewsMetric({
 
 export default function NewsWorkspace() {
   const queryClient = useQueryClient();
+  const [viewParams, setViewParams] = useSearchParams();
+  const requestedOrigin = viewParams.get("origin");
+  const requestedSource = viewParams.get("source");
   const [search, setSearch] = useState("");
   const [toneFilter, setToneFilter] = useState<"all" | SentimentTone>("all");
-  const [sourceFilter, setSourceFilter] = useState<string>("all");
+  const [sourceFilter, setSourceFilter] = useState<string>(requestedSource || "all");
   const [analysisFilter, setAnalysisFilter] = useState<"all" | AnalysisType>("all");
-  const [originFilter, setOriginFilter] = useState<"all" | "manual" | "rss">("all");
+  const [originFilter, setOriginFilter] = useState<"all" | "manual" | "rss">(
+    requestedOrigin === "rss" || requestedOrigin === "manual" ? requestedOrigin : "all",
+  );
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 });
   const [editorMode, setEditorMode] = useState<EditorMode>("create");
   const [editorOpen, setEditorOpen] = useState(false);
@@ -1076,6 +1083,8 @@ export default function NewsWorkspace() {
       "insight-news",
       deferredSearch,
       analysisFilter,
+      originFilter,
+      sourceFilter,
       pagination.pageIndex,
       pagination.pageSize,
     ],
@@ -1085,6 +1094,8 @@ export default function NewsWorkspace() {
         per_page: String(pagination.pageSize),
       });
       if (analysisFilter !== "all") params.set("analysis_type", analysisFilter);
+      if (originFilter !== "all") params.set("source_type", originFilter);
+      if (sourceFilter !== "all") params.set("source", sourceFilter);
       if (deferredSearch) params.set("q", deferredSearch);
       return insightFetch<PaginatedNewsFeedResponse>(`/news/feed?${params.toString()}`);
     },
@@ -1092,6 +1103,21 @@ export default function NewsWorkspace() {
     refetchInterval: 60 * 1000,
     retry: false,
   });
+
+  const rssAutomationsQuery = useQuery({
+    queryKey: ["rss-automations"],
+    queryFn: rssAutomationApi.list,
+    retry: false,
+  });
+
+  useEffect(() => {
+    const next = new URLSearchParams(viewParams);
+    if (originFilter === "all") next.delete("origin");
+    else next.set("origin", originFilter);
+    if (sourceFilter === "all") next.delete("source");
+    else next.set("source", sourceFilter);
+    if (next.toString() !== viewParams.toString()) setViewParams(next, { replace: true });
+  }, [originFilter, setViewParams, sourceFilter, viewParams]);
 
   const snapshotsQuery = useQuery({
     queryKey: ["insight-news-snapshots", sentimentTarget?.id],
@@ -1231,6 +1257,11 @@ export default function NewsWorkspace() {
     }
     return Array.from(seen).sort();
   }, [allStories]);
+
+  const rssSourceOptions = useMemo(() => {
+    const sources = rssAutomationsQuery.data?.data.map((automation) => automation.source) ?? [];
+    return Array.from(new Set(sources)).sort();
+  }, [rssAutomationsQuery.data]);
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
@@ -1797,7 +1828,7 @@ export default function NewsWorkspace() {
           [
             { value: "all", label: "All origins" },
             { value: "manual", label: "Manual" },
-            { value: "rss", label: "Automatic RSS" },
+            { value: "rss", label: "RSS Feeds" },
           ] as const
         ).map((origin) => (
           <Button
@@ -1805,6 +1836,7 @@ export default function NewsWorkspace() {
             variant={originFilter === origin.value ? "default" : "outline"}
             onClick={() => {
               setOriginFilter(origin.value);
+              if (origin.value !== "rss") setSourceFilter("all");
               setPagination((current) =>
                 current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
               );
@@ -1816,10 +1848,10 @@ export default function NewsWorkspace() {
         ))}
       </section>
 
-      {/* ── Source filters ── */}
-      {sourceOptions.length > 0 && (
+      {/* ── RSS feed filters ── */}
+      {originFilter === "rss" && rssSourceOptions.length > 0 && (
         <section className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-muted-foreground shrink-0">Source</span>
+          <span className="text-sm font-medium text-muted-foreground shrink-0">RSS feed</span>
           <Button
             variant={sourceFilter === "all" ? "default" : "outline"}
             onClick={() => {
@@ -1830,9 +1862,9 @@ export default function NewsWorkspace() {
             }}
             className="rounded-full px-4"
           >
-            All
+            All RSS feeds
           </Button>
-          {sourceOptions.map((src) => (
+          {rssSourceOptions.map((src) => (
             <Button
               key={src}
               variant={sourceFilter === src ? "default" : "outline"}
@@ -1842,6 +1874,30 @@ export default function NewsWorkspace() {
                   current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
                 );
               }}
+              className="rounded-full px-4"
+            >
+              {src}
+            </Button>
+          ))}
+        </section>
+      )}
+
+      {/* ── Manual/general source filters ── */}
+      {originFilter !== "rss" && sourceOptions.length > 0 && (
+        <section className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-medium text-muted-foreground shrink-0">Source</span>
+          <Button
+            variant={sourceFilter === "all" ? "default" : "outline"}
+            onClick={() => setSourceFilter("all")}
+            className="rounded-full px-4"
+          >
+            All
+          </Button>
+          {sourceOptions.map((src) => (
+            <Button
+              key={src}
+              variant={sourceFilter === src ? "default" : "outline"}
+              onClick={() => setSourceFilter(src)}
               className="rounded-full px-4"
             >
               {src}

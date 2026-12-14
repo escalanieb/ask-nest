@@ -466,8 +466,14 @@ function AutomaticAnalysisPanel({
   const [mode, setMode] = useState<RssAutomationMode>(
     automation?.mode ?? "quick_then_comprehensive",
   );
-  const [trackDays, setTrackDays] = useState(automation?.track_days ?? 3);
+  const [trackDaysInput, setTrackDaysInput] = useState(String(automation?.track_days ?? 3));
   const [intervalMinutes, setIntervalMinutes] = useState(automation?.interval_minutes ?? 180);
+
+  const parsedTrackDays = Number(trackDaysInput);
+  const trackDaysValid = Number.isInteger(parsedTrackDays)
+    && parsedTrackDays >= 1
+    && parsedTrackDays <= 14;
+  const trackDays = trackDaysValid ? parsedTrackDays : (automation?.track_days ?? 3);
 
   const hasComprehensive = mode !== "quick";
   const modeLabel = mode === "quick"
@@ -587,7 +593,7 @@ function AutomaticAnalysisPanel({
               </p>
             </div>
             <a
-              href="/insight"
+              href={`/insight?origin=rss&source=${encodeURIComponent(automation.source)}`}
               className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-team px-4 text-sm font-semibold text-white transition hover:bg-team-strong"
             >
               Open INSIGHT <ArrowRight className="size-4" />
@@ -658,8 +664,12 @@ function AutomaticAnalysisPanel({
                         type="number"
                         min={1}
                         max={14}
-                        value={trackDays}
-                        onChange={(event) => setTrackDays(Math.min(14, Math.max(1, Number(event.target.value))))}
+                        inputMode="numeric"
+                        value={trackDaysInput}
+                        onChange={(event) => setTrackDaysInput(event.target.value)}
+                        onBlur={() => {
+                          if (!trackDaysValid) setTrackDaysInput(String(trackDays));
+                        }}
                         className="h-10 w-24 rounded-xl border border-slate-300 px-3"
                       />
                       <span className="text-slate-500">days</span>
@@ -700,7 +710,7 @@ function AutomaticAnalysisPanel({
                 >
                   Remove automation
                 </Button>
-                <Button disabled={!automation || saving} onClick={save}>
+                <Button disabled={!automation || saving || (hasComprehensive && !trackDaysValid)} onClick={save}>
                   {saving ? "Saving…" : "Save settings"}
                 </Button>
               </div>
