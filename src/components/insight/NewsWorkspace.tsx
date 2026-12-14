@@ -1069,6 +1069,7 @@ export default function NewsWorkspace() {
   const [form, setForm] = useState<NewsFormState>(emptyFormState);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [expandedBatchIds, setExpandedBatchIds] = useState<Set<number>>(() => new Set());
+  const [selectedNewsIds, setSelectedNewsIds] = useState<Set<number>>(() => new Set());
   const [showAdvancedReport, setShowAdvancedReport] = useState(false);
   const deferredSearch = useDeferredValue(search.trim());
 
@@ -1169,6 +1170,27 @@ export default function NewsWorkspace() {
     },
     onError: (error: InsightApiError) => {
       toast.error(error.message || "Failed to delete news item");
+    },
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (ids: number[]) =>
+      insightFetch<{ deleted_count: number; failed: Array<{ id: number; message: string }> }>(
+        "/news/bulk-delete",
+        "POST",
+        { ids },
+      ),
+    onSuccess: async ({ deleted_count: deletedCount, failed }) => {
+      setSelectedNewsIds(new Set());
+      if (failed.length > 0) {
+        toast.warning(`${deletedCount} deleted; ${failed.length} could not be deleted.`);
+      } else {
+        toast.success(`${deletedCount} ${deletedCount === 1 ? "story" : "stories"} deleted.`);
+      }
+      await queryClient.invalidateQueries({ queryKey: ["insight-news"] });
+    },
+    onError: (error: InsightApiError) => {
+      toast.error(error.message || "Failed to delete selected stories");
     },
   });
 
@@ -1360,6 +1382,60 @@ export default function NewsWorkspace() {
 
   const columns = useMemo(
     () => [
+      columnHelper.display({
+        id: "select",
+        size: 48,
+        minSize: 48,
+        maxSize: 48,
+        header: () => {
+          const visibleIds = filteredItems.flatMap((item) =>
+            item.batch ? item.batch.items.map((story) => story.id) : [item.id],
+          );
+          const checked = visibleIds.length > 0 && visibleIds.every((id) => selectedNewsIds.has(id));
+          return (
+            <input
+              type="checkbox"
+              checked={checked}
+              aria-label="Select all stories on this page"
+              onChange={(event) => {
+                setSelectedNewsIds((current) => {
+                  const next = new Set(current);
+                  for (const id of visibleIds) {
+                    if (event.target.checked) next.add(id);
+                    else next.delete(id);
+                  }
+                  return next;
+                });
+              }}
+              className="size-4 cursor-pointer accent-primary"
+            />
+          );
+        },
+        cell: ({ row }) => {
+          const ids = row.original.batch
+            ? row.original.batch.items.map((story) => story.id)
+            : [row.original.id];
+          const checked = ids.every((id) => selectedNewsIds.has(id));
+          return (
+            <input
+              type="checkbox"
+              checked={checked}
+              aria-label={`Select ${row.original.title || "story"}`}
+              onChange={(event) => {
+                setSelectedNewsIds((current) => {
+                  const next = new Set(current);
+                  for (const id of ids) {
+                    if (event.target.checked) next.add(id);
+                    else next.delete(id);
+                  }
+                  return next;
+                });
+              }}
+              className="size-4 cursor-pointer accent-primary"
+            />
+          );
+        },
+      }),
       columnHelper.accessor("created_at", {
         header: ({ column }) => (
           <button
@@ -1447,10 +1523,38 @@ export default function NewsWorkspace() {
             <div className="space-y-1.5">
               <StatusBadge status={getAnalysisStatus(info.getValue())} />
               {batch ? (
-                <p className="whitespace-nowrap text-[11px] text-muted-foreground">
-                  {batch.done_count} done
-                  {batch.failed_count > 0 ? ` · ${batch.failed_count} failed` : ""}
-                </p>
+                <div className="space-y-1.5">
+                  <p className="whitespace-nowrap text-[11px] text-muted-foreground">
+                    {batch.done_count} done
+                    {batch.failed_count > 0 ? ` · ${batch.failed_count} failed` : ""}
+                  </p>
+                  {batch.failed_count > 0 ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 rounded-full border-rose-200 px-2.5 text-xs text-rose-700 hover:bg-rose-50"
+                      disabled={retryBatchMutation.isPending}
+                      onClick={() => retryBatchMutation.mutate(batch.id)}
+                    >
+                      <RotateCcw className="size-3" /> Retry failed
+                    </Button>
+                  ) : null}
+                </div>
+              ) : info.row.original.status === "failed" ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 rounded-full border-rose-200 px-2.5 text-xs text-rose-700 hover:bg-rose-50"
+                  disabled={retryMutation.isPending}
+                  onClick={() => retryMutation.mutate(info.row.original.id)}
+                >
+                  {retryMutation.isPending ? (
+                    <Loader2 className="size-3 animate-spin" />
+                  ) : (
+                    <RotateCcw className="size-3" />
+                  )}
+                  Retry
+                </Button>
               ) : null}
             </div>
           );
@@ -1498,9 +1602,9 @@ export default function NewsWorkspace() {
       }),
       columnHelper.display({
         id: "actions",
-        size: 200,
-        minSize: 180,
-        maxSize: 220,
+        size: 170,
+        minSize: 160,
+        maxSize: 200,
         header: () => <span className="block text-right">Actions</span>,
         cell: ({ row }) => {
           const batch = row.original.batch;
@@ -1508,22 +1612,6 @@ export default function NewsWorkspace() {
             const expanded = expandedBatchIds.has(batch.id);
             return (
               <div className="flex items-center justify-end gap-2">
-                {batch.failed_count > 0 ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="rounded-full border-rose-200 text-rose-700 hover:bg-rose-50"
-                    disabled={retryBatchMutation.isPending}
-                    onClick={() => retryBatchMutation.mutate(batch.id)}
-                  >
-                    {retryBatchMutation.isPending ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <RotateCcw className="size-3.5" />
-                    )}
-                    Retry failed
-                  </Button>
-                ) : null}
                 <Button
                   size="sm"
                   variant="outline"
@@ -1551,22 +1639,6 @@ export default function NewsWorkspace() {
 
           return (
             <div className="flex items-center justify-end gap-2">
-              {row.original.status === "failed" ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="rounded-full border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
-                  disabled={retryMutation.isPending}
-                  onClick={() => retryMutation.mutate(row.original.id)}
-                >
-                  {retryMutation.isPending ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                  ) : (
-                    <RotateCcw className="size-3.5" />
-                  )}
-                  Retry
-                </Button>
-              ) : null}
               <a
                 href={row.original.link}
                 target="_blank"
@@ -1599,7 +1671,15 @@ export default function NewsWorkspace() {
         },
       }),
     ],
-    [expandedBatchIds, openDetailsDialog, openExportDialog, retryBatchMutation, retryMutation],
+    [
+      expandedBatchIds,
+      filteredItems,
+      openDetailsDialog,
+      openExportDialog,
+      retryBatchMutation,
+      retryMutation,
+      selectedNewsIds,
+    ],
   );
 
   const table = useReactTable({
@@ -1915,10 +1995,30 @@ export default function NewsWorkspace() {
               Title and link first, then a details dialog for the rest.
             </p>
           </div>
-          <Button onClick={openCreateDialog}>
-            <Plus className="size-4" />
-            Add new story
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedNewsIds.size > 0 && (
+              <Button
+                variant="destructive"
+                disabled={bulkDeleteMutation.isPending}
+                onClick={() => {
+                  if (window.confirm(`Delete ${selectedNewsIds.size} selected ${selectedNewsIds.size === 1 ? "story" : "stories"}?`)) {
+                    bulkDeleteMutation.mutate(Array.from(selectedNewsIds));
+                  }
+                }}
+              >
+                {bulkDeleteMutation.isPending ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Trash2 className="size-4" />
+                )}
+                Delete selected ({selectedNewsIds.size})
+              </Button>
+            )}
+            <Button onClick={openCreateDialog}>
+              <Plus className="size-4" />
+              Add new story
+            </Button>
+          </div>
         </div>
         <div>
           <p className="text-sm text-muted-foreground">
