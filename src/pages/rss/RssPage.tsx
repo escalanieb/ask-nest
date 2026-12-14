@@ -32,13 +32,13 @@ import type { RssFeed, RssFetchResult } from "../../services/api/rssFeedApi";
 import { getInsightToken } from "../../services/insightApi";
 import {
   rssAutomationApi,
+  type CreateRssAutomationInput,
   type RssAutomation,
   type RssAutomationInput,
   type RssAutomationMode,
 } from "../../services/rssAutomationApi";
 
 const PAGE_SIZE = 30;
-const AUTOMATION_FEED_URL = "https://rss.app/feeds/_SBGLQLMbV2zlfJYw.xml";
 
 export default function RssPage() {
   const isAdmin = useAuthStore((s) => s.user?.role === "admin");
@@ -56,15 +56,31 @@ export default function RssPage() {
     queryFn: rssAutomationApi.list,
     enabled: view === "analysis" && insightSignedIn,
   });
-  const automation = automationQuery.data?.data.find(
-    (item) => item.feed_url === AUTOMATION_FEED_URL,
-  ) ?? null;
+  const automations = automationQuery.data?.data ?? [];
+  const requestedAutomation = Number(params.get("automation"));
+  const automation = automations.find((item) => item.id === requestedAutomation)
+    ?? automations[0]
+    ?? null;
   const saveAutomation = useMutation({
     mutationFn: (input: RssAutomationInput) => {
       if (!automation) throw new Error("Automation configuration is not available.");
       return rssAutomationApi.update(automation.id, input);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["rss-automations"] }),
+  });
+  const createAutomation = useMutation({
+    mutationFn: (input: CreateRssAutomationInput) => rssAutomationApi.create(input),
+    onSuccess: async ({ data }) => {
+      await queryClient.invalidateQueries({ queryKey: ["rss-automations"] });
+      setParams({ view: "analysis", automation: String(data.id) }, { replace: true });
+    },
+  });
+  const removeAutomation = useMutation({
+    mutationFn: (id: number) => rssAutomationApi.remove(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["rss-automations"] });
+      setParams({ view: "analysis" }, { replace: true });
+    },
   });
   const requested = Number(params.get("feed"));
   const selected = feeds.find((feed) => feed.id === requested) ?? null;
@@ -95,7 +111,6 @@ export default function RssPage() {
   const failed = fetchIds.filter((_, i) => itemQueries[i]?.isError);
   const failedNames = failed.map((id) => feeds.find((f) => f.id === id)?.name ?? `Feed ${id}`);
   const newest = Math.max(0, ...itemQueries.map((q) => q.dataUpdatedAt));
-  const automationFeed = feeds.find((feed) => feed.url === AUTOMATION_FEED_URL) ?? null;
 
   const openForm = (feed?: RssFeed) => {
     setEditing(feed);
@@ -140,12 +155,23 @@ export default function RssPage() {
       {view === "analysis" ? (
         <AutomaticAnalysisPanel
           key={automation ? `${automation.id}:${automation.updated_at}` : "automation-loading"}
-          feed={automationFeed}
+          feeds={feeds}
+          automations={automations}
           automation={automation}
           loading={feedsQuery.isLoading || automationQuery.isLoading}
           signedIn={insightSignedIn}
-          saving={saveAutomation.isPending}
-          saveError={saveAutomation.error instanceof Error ? saveAutomation.error.message : ""}
+          saving={saveAutomation.isPending || createAutomation.isPending || removeAutomation.isPending}
+          saveError={
+            [saveAutomation.error, createAutomation.error, removeAutomation.error]
+              .find((error) => error instanceof Error)?.message ?? ""
+          }
+          onSelect={(id) => setParams({ view: "analysis", automation: String(id) }, { replace: true })}
+          onCreate={(feed) => createAutomation.mutate({
+            name: `${feed.name} analysis`,
+            feed_url: feed.url,
+            source: feed.name,
+          })}
+          onRemove={(id) => removeAutomation.mutate(id)}
           onSave={(input) => saveAutomation.mutate(input)}
         />
       ) : (
@@ -399,22 +425,34 @@ function RssViewTab({ active, onClick, children }: {
 }
 
 function AutomaticAnalysisPanel({
-  feed,
+  feeds,
+  automations,
   automation,
   loading,
   signedIn,
   saving,
   saveError,
+  onSelect,
+  onCreate,
+  onRemove,
   onSave,
 }: {
-  feed: RssFeed | null;
+  feeds: RssFeed[];
+  automations: RssAutomation[];
   automation: RssAutomation | null;
   loading: boolean;
   signedIn: boolean;
   saving: boolean;
   saveError: string;
+  onSelect: (id: number) => void;
+  onCreate: (feed: RssFeed) => void;
+  onRemove: (id: number) => void;
   onSave: (input: RssAutomationInput) => void;
 }) {
+  const availableFeeds = feeds.filter(
+    (candidate) => !automations.some((item) => item.feed_url === candidate.url),
+  );
+  const [addFeedId, setAddFeedId] = useState("");
   const [enabled, setEnabled] = useState(automation?.enabled ?? false);
   const [mode, setMode] = useState<RssAutomationMode>(
     automation?.mode ?? "quick_then_comprehensive",
@@ -435,14 +473,82 @@ function AutomaticAnalysisPanel({
     interval_minutes: hasComprehensive ? intervalMinutes : null,
   });
 
+  const manager = (
+    <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
+        <label className="text-sm font-medium text-slate-700">
+          Analysis feed
+          <select
+            value={automation?.id ?? ""}
+            onChange={(event) => onSelect(Number(event.target.value))}
+            disabled={!signedIn || automations.length === 0}
+            className="mt-2 h-11 w-full rounded-xl border border-slate-300 bg-white px-3"
+          >
+            {automations.length === 0 && <option value="">No automated feeds yet</option>}
+            {automations.map((item) => (
+              <option key={item.id} value={item.id}>{item.name}</option>
+            ))}
+          </select>
+        </label>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="min-w-56 text-sm font-medium text-slate-700">
+            Add from RSS Feeds
+            <select
+              value={addFeedId}
+              onChange={(event) => setAddFeedId(event.target.value)}
+              disabled={!signedIn || availableFeeds.length === 0}
+              className="mt-2 h-11 w-full rounded-xl border border-slate-300 bg-white px-3"
+            >
+              <option value="">Select a feed</option>
+              {availableFeeds.map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>{candidate.name}</option>
+              ))}
+            </select>
+          </label>
+          <Button
+            disabled={!addFeedId || saving}
+            onClick={() => {
+              const selectedFeed = feeds.find((candidate) => candidate.id === Number(addFeedId));
+              if (selectedFeed) onCreate(selectedFeed);
+            }}
+          >
+            Add automation
+          </Button>
+        </div>
+      </div>
+      {availableFeeds.length === 0 && signedIn && (
+        <p className="mt-3 text-xs text-slate-500">
+          Every RSS feed already has an automation. Add another feed in the Articles tab first.
+        </p>
+      )}
+    </section>
+  );
+
+  if (!automation) {
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto p-6">
+        <div className="mx-auto max-w-6xl space-y-6">
+          {manager}
+          <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center">
+            <h2 className="font-semibold text-slate-900">No feed automation selected</h2>
+            <p className="mt-2 text-sm text-slate-500">
+              Choose an existing RSS feed above to create its analysis settings.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-6">
       <div className="mx-auto max-w-6xl space-y-6">
+        {manager}
         <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col gap-5 border-b border-slate-200 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-xl font-semibold text-slate-950">Impeachment RSS analysis</h2>
+                <h2 className="text-xl font-semibold text-slate-950">{automation.name}</h2>
                 <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
                   enabled ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
                 }`}>
@@ -467,7 +573,7 @@ function AutomaticAnalysisPanel({
             <AutomationFact label="Mode" value={modeLabel} />
             <AutomationFact label="Tracking duration" value={hasComprehensive ? `${trackDays} days` : "Not applicable"} />
             <AutomationFact label="Analysis interval" value={hasComprehensive ? intervalLabel(intervalMinutes) : "Run once"} />
-            <AutomationFact label="Source" value={feed?.name ?? "Impeachment RSS"} />
+            <AutomationFact label="Source" value={automation.source} />
           </dl>
         </section>
 
@@ -558,6 +664,17 @@ function AutomaticAnalysisPanel({
 
               <div className="mt-6 flex items-center justify-end gap-3 border-t border-slate-100 pt-5">
                 {saveError && <p className="mr-auto text-sm text-red-700">{saveError}</p>}
+                <Button
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => {
+                    if (window.confirm(`Remove automatic analysis for ${automation.name}?`)) {
+                      onRemove(automation.id);
+                    }
+                  }}
+                >
+                  Remove automation
+                </Button>
                 <Button disabled={!automation || saving} onClick={save}>
                   {saving ? "Saving…" : "Save settings"}
                 </Button>
@@ -616,7 +733,7 @@ function AutomaticAnalysisPanel({
               <CheckCircle2 className="size-4 text-emerald-600" /> Feed endpoint
             </div>
             <p className="mt-2 break-all font-mono text-xs leading-6 text-slate-500">
-              {feed?.url ?? AUTOMATION_FEED_URL}
+              {automation.feed_url}
             </p>
           </div>
         </section>

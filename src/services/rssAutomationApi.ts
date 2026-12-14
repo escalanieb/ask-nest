@@ -21,8 +21,17 @@ export interface RssAutomationInput {
   interval_minutes?: number | null;
 }
 
+export interface CreateRssAutomationInput {
+  name: string;
+  feed_url: string;
+  source: string;
+}
+
 export const rssAutomationApi = {
   list: () => insightFetch<{ data: RssAutomation[] }>("/rss-automations"),
+  create: (input: CreateRssAutomationInput) =>
+    insightFetch<{ data: RssAutomation }>("/rss-automations", "POST", { ...input }),
   update: (id: number, input: RssAutomationInput) =>
     insightFetch<{ data: RssAutomation }>(`/rss-automations/${id}`, "PUT", { ...input }),
+  remove: (id: number) => insightFetch<void>(`/rss-automations/${id}`, "DELETE"),
 };
