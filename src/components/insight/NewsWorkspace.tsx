@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createColumnHelper,
   flexRender,
@@ -1052,11 +1052,10 @@ export default function NewsWorkspace() {
   const requestedSource = viewParams.get("source");
   const [search, setSearch] = useState("");
   const [toneFilter, setToneFilter] = useState<"all" | SentimentTone>("all");
-  const [sourceFilter, setSourceFilter] = useState<string>(requestedSource || "all");
   const [analysisFilter, setAnalysisFilter] = useState<"all" | AnalysisType>("all");
-  const [originFilter, setOriginFilter] = useState<"all" | "manual" | "rss">(
-    requestedOrigin === "rss" || requestedOrigin === "manual" ? requestedOrigin : "all",
-  );
+  const originFilter: "all" | "manual" | "rss" =
+    requestedOrigin === "rss" || requestedOrigin === "manual" ? requestedOrigin : "all";
+  const sourceFilter = requestedSource || "all";
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 });
   const [editorMode, setEditorMode] = useState<EditorMode>("create");
   const [editorOpen, setEditorOpen] = useState(false);
@@ -1072,6 +1071,26 @@ export default function NewsWorkspace() {
   const [selectedNewsIds, setSelectedNewsIds] = useState<Set<number>>(() => new Set());
   const [showAdvancedReport, setShowAdvancedReport] = useState(false);
   const deferredSearch = useDeferredValue(search.trim());
+
+  const setFeedFilters = useCallback(
+    (origin: "all" | "manual" | "rss", source: string = "all") => {
+      setViewParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (origin === "all") next.delete("origin");
+          else next.set("origin", origin);
+          if (source === "all") next.delete("source");
+          else next.set("source", source);
+          return next;
+        },
+        { replace: true },
+      );
+      setPagination((current) =>
+        current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
+      );
+    },
+    [setViewParams],
+  );
 
   const handleSearchChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
     const nextValue = event.target.value;
@@ -1100,7 +1119,6 @@ export default function NewsWorkspace() {
       if (deferredSearch) params.set("q", deferredSearch);
       return insightFetch<PaginatedNewsFeedResponse>(`/news/feed?${params.toString()}`);
     },
-    placeholderData: keepPreviousData,
     refetchInterval: 60 * 1000,
     retry: false,
   });
@@ -1110,15 +1128,6 @@ export default function NewsWorkspace() {
     queryFn: rssAutomationApi.list,
     retry: false,
   });
-
-  useEffect(() => {
-    const next = new URLSearchParams(viewParams);
-    if (originFilter === "all") next.delete("origin");
-    else next.set("origin", originFilter);
-    if (sourceFilter === "all") next.delete("source");
-    else next.set("source", sourceFilter);
-    if (next.toString() !== viewParams.toString()) setViewParams(next, { replace: true });
-  }, [originFilter, setViewParams, sourceFilter, viewParams]);
 
   const snapshotsQuery = useQuery({
     queryKey: ["insight-news-snapshots", sentimentTarget?.id],
@@ -1288,21 +1297,14 @@ export default function NewsWorkspace() {
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
       const stories = item.batch?.items ?? [item];
-      const toneMatch =
+      return (
         toneFilter === "all" ||
         stories.some(
           (story) => getSentimentTone(story.sentiment?.overall_sentiment) === toneFilter,
-        );
-      const sourceMatch =
-        sourceFilter === "all" || stories.some((story) => (story.source ?? "") === sourceFilter);
-      const originMatch =
-        originFilter === "all" ||
-        (originFilter === "rss"
-          ? stories.some((story) => story.source_type === "rss")
-          : stories.every((story) => story.source_type !== "rss"));
-      return toneMatch && sourceMatch && originMatch;
+        )
+      );
     });
-  }, [items, toneFilter, sourceFilter, originFilter]);
+  }, [items, toneFilter]);
 
   const openCreateDialog = useCallback(() => {
     setEditorMode("create");
@@ -1915,11 +1917,7 @@ export default function NewsWorkspace() {
             key={origin.value}
             variant={originFilter === origin.value ? "default" : "outline"}
             onClick={() => {
-              setOriginFilter(origin.value);
-              if (origin.value !== "rss") setSourceFilter("all");
-              setPagination((current) =>
-                current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
-              );
+              setFeedFilters(origin.value, "all");
             }}
             className="rounded-full px-4"
           >
@@ -1934,12 +1932,7 @@ export default function NewsWorkspace() {
           <span className="text-sm font-medium text-muted-foreground shrink-0">RSS feed</span>
           <Button
             variant={sourceFilter === "all" ? "default" : "outline"}
-            onClick={() => {
-              setSourceFilter("all");
-              setPagination((current) =>
-                current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
-              );
-            }}
+            onClick={() => setFeedFilters("rss", "all")}
             className="rounded-full px-4"
           >
             All RSS feeds
@@ -1948,12 +1941,7 @@ export default function NewsWorkspace() {
             <Button
               key={src}
               variant={sourceFilter === src ? "default" : "outline"}
-              onClick={() => {
-                setSourceFilter(src);
-                setPagination((current) =>
-                  current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
-                );
-              }}
+              onClick={() => setFeedFilters("rss", src)}
               className="rounded-full px-4"
             >
               {src}
@@ -1968,7 +1956,7 @@ export default function NewsWorkspace() {
           <span className="text-sm font-medium text-muted-foreground shrink-0">Source</span>
           <Button
             variant={sourceFilter === "all" ? "default" : "outline"}
-            onClick={() => setSourceFilter("all")}
+            onClick={() => setFeedFilters(originFilter, "all")}
             className="rounded-full px-4"
           >
             All
@@ -1977,7 +1965,7 @@ export default function NewsWorkspace() {
             <Button
               key={src}
               variant={sourceFilter === src ? "default" : "outline"}
-              onClick={() => setSourceFilter(src)}
+              onClick={() => setFeedFilters(originFilter, src)}
               className="rounded-full px-4"
             >
               {src}
