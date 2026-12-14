@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowRight, CheckCircle2, ChevronDown, Clock3, Plus, Radio, ShieldCheck, Zap } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,6 +39,21 @@ import {
 } from "../../services/rssAutomationApi";
 
 const PAGE_SIZE = 30;
+
+function TrackingRemaining({ endsAt }: { endsAt?: string | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  if (!endsAt) return <>No active tracking</>;
+  const minutes = Math.max(0, Math.ceil((new Date(endsAt).getTime() - now) / 60_000));
+  if (minutes === 0) return <>Completing now</>;
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const remainder = minutes % 60;
+  return <>{days > 0 ? `${days}d ` : ""}{hours > 0 ? `${hours}h ` : ""}{remainder}m remaining</>;
+}
 
 export default function RssPage() {
   const isAdmin = useAuthStore((s) => s.user?.role === "admin");
@@ -645,11 +660,13 @@ function AutomaticAnalysisPanel({
             </div>
           ) : (
             <>
-              <dl className="mt-6 grid gap-3 rounded-2xl bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-4">
+              <dl className="mt-6 grid gap-3 rounded-2xl bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                 <AutomationSummary label="Status" value={enabled ? "Active" : "Paused"} />
                 <AutomationSummary label="Mode" value={modeLabel} />
                 <AutomationSummary label="Schedule" value={hasComprehensive ? `${trackDays} days · ${intervalLabel(intervalMinutes)}` : "Run once"} />
                 <AutomationSummary label="Source" value={automation.source} />
+                <AutomationSummary label="Tracking now" value={`${automation.active_tracking_count ?? 0} ${(automation.active_tracking_count ?? 0) === 1 ? "story" : "stories"}`} />
+                <AutomationSummary label="Next completion" value={<TrackingRemaining endsAt={automation.next_tracking_ends_at} />} />
               </dl>
 
               <div className="mt-7">
@@ -826,7 +843,7 @@ function intervalLabel(minutes: number) {
   return `${hours} hour${hours === 1 ? "" : "s"}`;
 }
 
-function AutomationSummary({ label, value }: { label: string; value: string }) {
+function AutomationSummary({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="min-w-0">
       <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</dt>

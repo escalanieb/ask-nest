@@ -837,7 +837,9 @@ function isMonitoringOngoing(news: NewsItem) {
   }
 
   const trackingEndsAt =
-    new Date(news.created_at).getTime() + (news.track_days ?? 3) * 24 * 60 * 60 * 1000;
+    news.tracking_ends_at
+      ? new Date(news.tracking_ends_at).getTime()
+      : new Date(news.created_at).getTime() + (news.track_days ?? 3) * 24 * 60 * 60 * 1000;
 
   return trackingEndsAt > Date.now();
 }
@@ -893,7 +895,9 @@ function NextRoundSchedule({
   const intervalMinutes = news.interval_minutes ?? 180;
   const nextRoundAt = new Date(latestSnapshot.captured_at).getTime() + intervalMinutes * 60 * 1000;
   const trackingEndsAt =
-    new Date(news.created_at).getTime() + (news.track_days ?? 3) * 24 * 60 * 60 * 1000;
+    news.tracking_ends_at
+      ? new Date(news.tracking_ends_at).getTime()
+      : new Date(news.created_at).getTime() + (news.track_days ?? 3) * 24 * 60 * 60 * 1000;
 
   if (nextRoundAt > trackingEndsAt) {
     return (
@@ -1246,6 +1250,39 @@ export default function NewsWorkspace() {
       toast.error(error.message || "Failed to retry the batch");
     },
   });
+
+  const generateBatchReportMutation = useMutation({
+    mutationFn: async (batchId: number) =>
+      insightFetch(`/analysis-batches/${batchId}/report`, "POST"),
+    onSuccess: async () => {
+      toast.success("Batch summary report generated");
+      await queryClient.invalidateQueries({ queryKey: ["insight-news"] });
+    },
+    onError: (error: InsightApiError) => toast.error(error.message || "Failed to generate report"),
+  });
+
+  const openBatchReportPdf = useCallback(async (batch: AnalysisBatch, download = false) => {
+    try {
+      const blob = await insightFetch<Blob>(
+        `/analysis-batches/${batch.id}/report.pdf`,
+        "GET",
+        undefined,
+        { responseType: "blob" },
+      );
+      const url = URL.createObjectURL(blob);
+      if (download) {
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = `insight-batch-${batch.id}-summary.pdf`;
+        anchor.click();
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to open batch report");
+    }
+  }, []);
 
   const allStories = useMemo(
     () =>
@@ -1604,16 +1641,41 @@ export default function NewsWorkspace() {
       }),
       columnHelper.display({
         id: "actions",
-        size: 170,
-        minSize: 160,
-        maxSize: 200,
+        size: 280,
+        minSize: 240,
+        maxSize: 320,
         header: () => <span className="block text-right">Actions</span>,
         cell: ({ row }) => {
           const batch = row.original.batch;
           if (batch) {
             const expanded = expandedBatchIds.has(batch.id);
             return (
-              <div className="flex items-center justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {batch.report_ready && (
+                  batch.report_status === "ready" ? (
+                    <>
+                      <Button size="sm" variant="outline" className="rounded-full" onClick={() => openBatchReportPdf(batch)}>
+                        <FileText className="size-4" /> View report
+                      </Button>
+                      <Button size="sm" variant="ghost" className="rounded-full" title="Download PDF" onClick={() => openBatchReportPdf(batch, true)}>
+                        <Download className="size-4" />
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="rounded-full"
+                      disabled={generateBatchReportMutation.isPending}
+                      onClick={() => generateBatchReportMutation.mutate(batch.id)}
+                    >
+                      {generateBatchReportMutation.isPending && generateBatchReportMutation.variables === batch.id
+                        ? <Loader2 className="size-4 animate-spin" />
+                        : <Sparkles className="size-4" />}
+                      Generate report
+                    </Button>
+                  )
+                )}
                 <Button
                   size="sm"
                   variant="outline"
@@ -1679,6 +1741,8 @@ export default function NewsWorkspace() {
       openDetailsDialog,
       openExportDialog,
       retryBatchMutation,
+      generateBatchReportMutation,
+      openBatchReportPdf,
       retryMutation,
       selectedNewsIds,
     ],

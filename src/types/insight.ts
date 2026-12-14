@@ -81,6 +81,9 @@ export interface NewsItem {
   interval_minutes?: number | null;
   monitoring_status?: "active" | "stopped" | null;
   monitoring_stopped_at?: string | null;
+  tracking_started_at?: string | null;
+  tracking_ends_at?: string | null;
+  tracking_completed_at?: string | null;
   latest_snapshot?: NewsSnapshot | null;
   snapshot_count?: number;
 }
@@ -118,9 +121,27 @@ export interface AnalysisBatch {
   done_count: number;
   scraping_count: number;
   failed_count: number;
+  active_tracking_count: number;
+  report_ready: boolean;
+  report_status?: "ready" | null;
+  report_data?: BatchSummaryReport | null;
+  report_generated_at?: string | null;
   items: NewsItem[];
   created_at: string;
   updated_at: string;
+}
+
+export interface BatchSummaryReport {
+  batch_id: number;
+  batch_name: string;
+  generated_at: string;
+  total_items: number;
+  completed_items: number;
+  failed_items: number;
+  dominant_sentiment: string;
+  average_sentiment: { positive: number; negative: number; neutral: number };
+  highest_risk_level: number;
+  executive_summary: string;
 }
 
 export type NewsFeedItem =

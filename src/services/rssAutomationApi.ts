@@ -11,6 +11,8 @@ export interface RssAutomation {
   mode: RssAutomationMode;
   track_days: number | null;
   interval_minutes: number | null;
+  active_tracking_count?: number;
+  next_tracking_ends_at?: string | null;
   updated_at: string;
 }
 
