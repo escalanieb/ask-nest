@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { ArrowRight, CheckCircle2, Clock3, Radio, ShieldCheck, Zap } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,8 +29,16 @@ import {
   type ReaderItem,
 } from "../../lib/rssReader";
 import type { RssFeed, RssFetchResult } from "../../services/api/rssFeedApi";
+import { getInsightToken } from "../../services/insightApi";
+import {
+  rssAutomationApi,
+  type RssAutomation,
+  type RssAutomationInput,
+  type RssAutomationMode,
+} from "../../services/rssAutomationApi";
 
 const PAGE_SIZE = 30;
+const AUTOMATION_FEED_URL = "https://rss.app/feeds/_SBGLQLMbV2zlfJYw.xml";
 
 export default function RssPage() {
   const isAdmin = useAuthStore((s) => s.user?.role === "admin");
@@ -38,6 +48,24 @@ export default function RssPage() {
 
   // The selected feed lives in the URL (?feed=12) so a view can be shared or reloaded.
   const [params, setParams] = useSearchParams();
+  const view = params.get("view") === "analysis" ? "analysis" : "articles";
+  const queryClient = useQueryClient();
+  const insightSignedIn = Boolean(getInsightToken());
+  const automationQuery = useQuery({
+    queryKey: ["rss-automations"],
+    queryFn: rssAutomationApi.list,
+    enabled: view === "analysis" && insightSignedIn,
+  });
+  const automation = automationQuery.data?.data.find(
+    (item) => item.feed_url === AUTOMATION_FEED_URL,
+  ) ?? null;
+  const saveAutomation = useMutation({
+    mutationFn: (input: RssAutomationInput) => {
+      if (!automation) throw new Error("Automation configuration is not available.");
+      return rssAutomationApi.update(automation.id, input);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["rss-automations"] }),
+  });
   const requested = Number(params.get("feed"));
   const selected = feeds.find((feed) => feed.id === requested) ?? null;
   const select = (feed: RssFeed | null) => {
@@ -67,6 +95,7 @@ export default function RssPage() {
   const failed = fetchIds.filter((_, i) => itemQueries[i]?.isError);
   const failedNames = failed.map((id) => feeds.find((f) => f.id === id)?.name ?? `Feed ${id}`);
   const newest = Math.max(0, ...itemQueries.map((q) => q.dataUpdatedAt));
+  const automationFeed = feeds.find((feed) => feed.url === AUTOMATION_FEED_URL) ?? null;
 
   const openForm = (feed?: RssFeed) => {
     setEditing(feed);
@@ -85,14 +114,41 @@ export default function RssPage() {
 
   return (
     <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-50">
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">RSS Feeds</h1>
-          <p className="text-sm text-slate-500">Latest articles from your team's news sources.</p>
+      <header className="shrink-0 border-b border-slate-200 bg-white px-6 pt-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900">RSS Feeds</h1>
+            <p className="text-sm text-slate-500">
+              Read incoming articles and monitor automatic INSIGHT analysis.
+            </p>
+          </div>
+          {isAdmin && view === "articles" && <Button onClick={() => openForm()}>+ Add feed</Button>}
         </div>
-        {isAdmin && <Button onClick={() => openForm()}>+ Add feed</Button>}
+        <nav aria-label="RSS views" className="mt-4 flex gap-6">
+          <RssViewTab active={view === "articles"} onClick={() => setParams({}, { replace: true })}>
+            Articles
+          </RssViewTab>
+          <RssViewTab
+            active={view === "analysis"}
+            onClick={() => setParams({ view: "analysis" }, { replace: true })}
+          >
+            Automatic Analysis
+          </RssViewTab>
+        </nav>
       </header>
 
+      {view === "analysis" ? (
+        <AutomaticAnalysisPanel
+          key={automation ? `${automation.id}:${automation.updated_at}` : "automation-loading"}
+          feed={automationFeed}
+          automation={automation}
+          loading={feedsQuery.isLoading || automationQuery.isLoading}
+          signedIn={insightSignedIn}
+          saving={saveAutomation.isPending}
+          saveError={saveAutomation.error instanceof Error ? saveAutomation.error.message : ""}
+          onSave={(input) => saveAutomation.mutate(input)}
+        />
+      ) : (
       <div className="flex min-h-0 flex-1">
         {/* Feed list */}
         <aside
@@ -270,6 +326,7 @@ export default function RssPage() {
           </div>
         </section>
       </div>
+      )}
 
       <RssFeedFormDialog
         open={formOpen}
@@ -317,6 +374,309 @@ export default function RssPage() {
         </AlertDialogContent>
       </AlertDialog>
     </main>
+  );
+}
+
+function RssViewTab({ active, onClick, children }: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-current={active ? "page" : undefined}
+      onClick={onClick}
+      className={`border-b-2 pb-3 text-sm font-medium transition ${
+        active
+          ? "border-team text-slate-950"
+          : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function AutomaticAnalysisPanel({
+  feed,
+  automation,
+  loading,
+  signedIn,
+  saving,
+  saveError,
+  onSave,
+}: {
+  feed: RssFeed | null;
+  automation: RssAutomation | null;
+  loading: boolean;
+  signedIn: boolean;
+  saving: boolean;
+  saveError: string;
+  onSave: (input: RssAutomationInput) => void;
+}) {
+  const [enabled, setEnabled] = useState(automation?.enabled ?? false);
+  const [mode, setMode] = useState<RssAutomationMode>(
+    automation?.mode ?? "quick_then_comprehensive",
+  );
+  const [trackDays, setTrackDays] = useState(automation?.track_days ?? 3);
+  const [intervalMinutes, setIntervalMinutes] = useState(automation?.interval_minutes ?? 180);
+
+  const hasComprehensive = mode !== "quick";
+  const modeLabel = mode === "quick"
+    ? "Quick only"
+    : mode === "comprehensive"
+      ? "Comprehensive only"
+      : "Quick → Comprehensive";
+  const save = () => onSave({
+    enabled,
+    mode,
+    track_days: hasComprehensive ? trackDays : null,
+    interval_minutes: hasComprehensive ? intervalMinutes : null,
+  });
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto p-6">
+      <div className="mx-auto max-w-6xl space-y-6">
+        <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-col gap-5 border-b border-slate-200 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-xl font-semibold text-slate-950">Impeachment RSS analysis</h2>
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                  enabled ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+                }`}>
+                  <Radio className="size-3.5" />
+                  {loading ? "Checking" : enabled ? "Automation enabled" : "Automation paused"}
+                </span>
+              </div>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+                Every new item is added to INSIGHT and routed using the analysis mode and schedule
+                selected below.
+              </p>
+            </div>
+            <a
+              href="/insight"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-team px-4 text-sm font-semibold text-white transition hover:bg-team-strong"
+            >
+              Open INSIGHT <ArrowRight className="size-4" />
+            </a>
+          </div>
+
+          <dl className="grid gap-px bg-slate-200 sm:grid-cols-2 xl:grid-cols-4">
+            <AutomationFact label="Mode" value={modeLabel} />
+            <AutomationFact label="Tracking duration" value={hasComprehensive ? `${trackDays} days` : "Not applicable"} />
+            <AutomationFact label="Analysis interval" value={hasComprehensive ? intervalLabel(intervalMinutes) : "Run once"} />
+            <AutomationFact label="Source" value={feed?.name ?? "Impeachment RSS"} />
+          </dl>
+        </section>
+
+        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">Automation settings</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                These settings are read by n8n for every new RSS item.
+              </p>
+            </div>
+            <label className="flex items-center gap-3 text-sm font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={enabled}
+                disabled={!signedIn || !automation}
+                onChange={(event) => setEnabled(event.target.checked)}
+                className="size-4 accent-emerald-600"
+              />
+              Process new RSS items
+            </label>
+          </div>
+
+          {!signedIn ? (
+            <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+              Sign in to INSIGHT first to view and change automation settings.
+            </div>
+          ) : (
+            <>
+              <div className="mt-6 grid gap-3 lg:grid-cols-3">
+                <ModeOption
+                  selected={mode === "quick"}
+                  title="Quick only"
+                  description="Analyze each item once and publish the initial result."
+                  onClick={() => setMode("quick")}
+                />
+                <ModeOption
+                  selected={mode === "comprehensive"}
+                  title="Comprehensive only"
+                  description="Skip Quick and begin repeated monitoring immediately."
+                  onClick={() => setMode("comprehensive")}
+                />
+                <ModeOption
+                  selected={mode === "quick_then_comprehensive"}
+                  title="Quick → Comprehensive"
+                  description="Publish Quick first, then begin repeated monitoring."
+                  onClick={() => setMode("quick_then_comprehensive")}
+                />
+              </div>
+
+              {hasComprehensive && (
+                <div className="mt-6 grid gap-5 border-t border-slate-100 pt-6 lg:grid-cols-[14rem_1fr]">
+                  <label className="text-sm font-medium text-slate-700">
+                    Tracking duration
+                    <div className="mt-2 flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={1}
+                        max={14}
+                        value={trackDays}
+                        onChange={(event) => setTrackDays(Math.min(14, Math.max(1, Number(event.target.value))))}
+                        className="h-10 w-24 rounded-xl border border-slate-300 px-3"
+                      />
+                      <span className="text-slate-500">days</span>
+                    </div>
+                  </label>
+                  <div>
+                    <p className="text-sm font-medium text-slate-700">Analysis interval</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {[30, 60, 180, 360, 720].map((minutes) => (
+                        <button
+                          key={minutes}
+                          type="button"
+                          onClick={() => setIntervalMinutes(minutes)}
+                          className={`rounded-full border px-4 py-2 text-sm font-medium transition ${
+                            intervalMinutes === minutes
+                              ? "border-team bg-team text-white"
+                              : "border-slate-200 text-slate-600 hover:border-team"
+                          }`}
+                        >
+                          {intervalLabel(minutes)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-6 flex items-center justify-end gap-3 border-t border-slate-100 pt-5">
+                {saveError && <p className="mr-auto text-sm text-red-700">{saveError}</p>}
+                <Button disabled={!automation || saving} onClick={save}>
+                  {saving ? "Saving…" : "Save settings"}
+                </Button>
+              </div>
+            </>
+          )}
+        </section>
+
+        <section>
+          <div className="mb-3 flex items-end justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">Processing pipeline</h2>
+              <p className="text-sm text-slate-500">One INSIGHT story is updated throughout the pipeline.</p>
+            </div>
+            <span className="hidden text-xs text-slate-400 sm:block">Automatic · no webhook submission needed</span>
+          </div>
+          <div className={`grid gap-4 ${mode === "quick_then_comprehensive" ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
+            <PipelineCard
+              icon={<Radio className="size-5" />}
+              step="1"
+              title="RSS item received"
+              description="The RSS trigger detects a new Facebook post and prevents manual submission."
+            />
+            {mode !== "comprehensive" && (
+              <PipelineCard
+                icon={<Zap className="size-5" />}
+                step="2"
+                title="Quick analysis"
+                description="An initial sentiment result is generated and written to the INSIGHT story."
+              />
+            )}
+            {mode !== "quick" && (
+              <PipelineCard
+                icon={<Clock3 className="size-5" />}
+                step={mode === "comprehensive" ? "2" : "3"}
+                title="Comprehensive monitoring"
+                description={`The same story is re-analyzed ${intervalLabel(intervalMinutes).toLowerCase()} apart for ${trackDays} days.`}
+              />
+            )}
+          </div>
+        </section>
+
+        <section className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <ShieldCheck className="size-4 text-emerald-600" /> Result handling
+            </div>
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              Results appear in the existing INSIGHT News Feed as {modeLabel} with the source name
+              shown above. Repeated rounds update the same record instead of creating duplicate
+              stories.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <CheckCircle2 className="size-4 text-emerald-600" /> Feed endpoint
+            </div>
+            <p className="mt-2 break-all font-mono text-xs leading-6 text-slate-500">
+              {feed?.url ?? AUTOMATION_FEED_URL}
+            </p>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function ModeOption({ selected, title, description, onClick }: {
+  selected: boolean;
+  title: string;
+  description: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-2xl border p-4 text-left transition ${
+        selected ? "border-team bg-team/5 ring-2 ring-team/10" : "border-slate-200 hover:border-team"
+      }`}
+    >
+      <span className="font-semibold text-slate-900">{title}</span>
+      <span className="mt-1 block text-sm leading-5 text-slate-500">{description}</span>
+    </button>
+  );
+}
+
+function intervalLabel(minutes: number) {
+  if (minutes < 60) return `${minutes} minutes`;
+  const hours = minutes / 60;
+  return `${hours} hour${hours === 1 ? "" : "s"}`;
+}
+
+function AutomationFact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="bg-white px-6 py-4">
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</dt>
+      <dd className="mt-1 text-sm font-semibold text-slate-800">{value}</dd>
+    </div>
+  );
+}
+
+function PipelineCard({ icon, step, title, description }: {
+  icon: React.ReactNode;
+  step: string;
+  title: string;
+  description: string;
+}) {
+  return (
+    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex items-center justify-between">
+        <span className="flex size-10 items-center justify-center rounded-xl bg-slate-100 text-team-strong">
+          {icon}
+        </span>
+        <span className="text-xs font-semibold text-slate-300">STEP {step}</span>
+      </div>
+      <h3 className="mt-4 font-semibold text-slate-900">{title}</h3>
+      <p className="mt-1 text-sm leading-6 text-slate-500">{description}</p>
+    </article>
   );
 }
 

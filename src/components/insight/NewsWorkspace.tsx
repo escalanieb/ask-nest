@@ -1049,6 +1049,7 @@ export default function NewsWorkspace() {
   const [toneFilter, setToneFilter] = useState<"all" | SentimentTone>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [analysisFilter, setAnalysisFilter] = useState<"all" | AnalysisType>("all");
+  const [originFilter, setOriginFilter] = useState<"all" | "manual" | "rss">("all");
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 });
   const [editorMode, setEditorMode] = useState<EditorMode>("create");
   const [editorOpen, setEditorOpen] = useState(false);
@@ -1241,9 +1242,14 @@ export default function NewsWorkspace() {
         );
       const sourceMatch =
         sourceFilter === "all" || stories.some((story) => (story.source ?? "") === sourceFilter);
-      return toneMatch && sourceMatch;
+      const originMatch =
+        originFilter === "all" ||
+        (originFilter === "rss"
+          ? stories.some((story) => story.source_type === "rss")
+          : stories.every((story) => story.source_type !== "rss"));
+      return toneMatch && sourceMatch && originMatch;
     });
-  }, [items, toneFilter, sourceFilter]);
+  }, [items, toneFilter, sourceFilter, originFilter]);
 
   const openCreateDialog = useCallback(() => {
     setEditorMode("create");
@@ -1780,6 +1786,32 @@ export default function NewsWorkspace() {
             className="rounded-full px-4 capitalize"
           >
             {analysisType === "all" ? "All analyses" : analysisType}
+          </Button>
+        ))}
+      </section>
+
+      {/* ── Submission origin filter ── */}
+      <section className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium text-muted-foreground shrink-0">Origin</span>
+        {(
+          [
+            { value: "all", label: "All origins" },
+            { value: "manual", label: "Manual" },
+            { value: "rss", label: "Automatic RSS" },
+          ] as const
+        ).map((origin) => (
+          <Button
+            key={origin.value}
+            variant={originFilter === origin.value ? "default" : "outline"}
+            onClick={() => {
+              setOriginFilter(origin.value);
+              setPagination((current) =>
+                current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
+              );
+            }}
+            className="rounded-full px-4"
+          >
+            {origin.label}
           </Button>
         ))}
       </section>
