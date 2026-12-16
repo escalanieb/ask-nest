@@ -5,8 +5,10 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Rss,
   RefreshCw,
   Save,
+  SlidersHorizontal,
   Star,
   Trash2,
   X,
@@ -32,9 +34,17 @@ import { useRssStudioMutations, useStudioBundlePreview } from "../../../hooks/us
 import type {
   StudioBundle,
   StudioFilterField,
+  StudioPreviewItem,
   StudioSource,
 } from "../../../services/api/rssStudioApi";
-import { shortCompactAge } from "./builderUtils";
+import {
+  platformBadgeClasses,
+  shortCompactAge,
+  shortTimeAgo,
+  SOURCE_KIND_LABELS,
+} from "./builderUtils";
+
+type DetailTab = "overview" | "filters";
 
 const APPLY_TO_OPTIONS: Array<{ value: StudioFilterField; label: string }> = [
   { value: "title", label: "Title" },
@@ -70,6 +80,7 @@ export default function BundleDetailView({
   const feedsQuery = useRssFeeds();
   const { create: createReaderFeed } = useRssFeedMutations();
 
+  const [activeTab, setActiveTab] = useState<DetailTab>("overview");
   const [name, setName] = useState(bundle.name);
   const [description, setDescription] = useState(bundle.description || "");
   const [sourceIds, setSourceIds] = useState<string[]>(bundle.source_ids);
@@ -91,6 +102,11 @@ export default function BundleDetailView({
   const [maxItems, setMaxItems] = useState<number>(bundle.max_items ?? 50);
   const [copied, setCopied] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  // Reset to Overview when navigating to a different bundle.
+  useEffect(() => {
+    setActiveTab("overview");
+  }, [bundle.slug]);
 
   // Sync draft state when navigating to a different bundle or receiving server updates.
   useEffect(() => {
@@ -115,6 +131,13 @@ export default function BundleDetailView({
     [feedsQuery.data, bundle.xml_url],
   );
 
+  const includedSources = useMemo(() => {
+    const list = bundle.source_ids.includes("*")
+      ? sources
+      : sources.filter((s) => bundle.source_ids.includes(s.id));
+    return [...list].sort((a, b) => a.name.localeCompare(b.name));
+  }, [sources, bundle.source_ids]);
+
   const visibleSources = useMemo(() => {
     const q = sourceSearch.trim().toLowerCase();
     return [...sources]
@@ -125,6 +148,16 @@ export default function BundleDetailView({
         return aSel - bSel || a.name.localeCompare(b.name);
       });
   }, [sources, sourceSearch, sourceIds]);
+
+  const activeFilterCount = useMemo(() => {
+    const globalCount =
+      Number(hideNoImage) +
+      Number(hideNoDesc) +
+      Number(dedupTitles) +
+      Number(dedupDescs) +
+      Number(cleanTitle);
+    return globalCount + whitelist.length + blacklist.length;
+  }, [hideNoImage, hideNoDesc, dedupTitles, dedupDescs, cleanTitle, whitelist.length, blacklist.length]);
 
   const isDirty = useMemo(() => {
     const arrEq = (a: string[], b: string[]) =>
@@ -269,48 +302,53 @@ export default function BundleDetailView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3.5">
-        <div className="flex min-w-0 items-center gap-3">
-          <Button type="button" variant="ghost" size="sm" onClick={onBack}>
-            <ArrowLeft className="mr-1 size-3.5" />
-            Bundles
-          </Button>
-          <div className="h-5 w-px bg-slate-200" aria-hidden="true" />
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="truncate text-base font-semibold text-slate-900">{bundle.name}</h2>
-              <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600">
-                {sourceIds.includes("*") ? sources.length : sourceIds.length} feeds
-              </span>
-              <button
-                type="button"
-                disabled={!isAdmin}
-                onClick={toggleStar}
-                aria-label={bundle.starred ? "Unstar bundle" : "Star bundle"}
-                className={`rounded-full p-1 transition ${
-                  isAdmin ? "hover:bg-slate-100" : "cursor-default"
-                }`}
-              >
-                <Star
-                  className={`size-4 ${
-                    bundle.starred ? "fill-amber-400 text-amber-400" : "text-slate-300"
+      {/* Top Header + Sub-tabs */}
+      <div className="border-b border-slate-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-3.5 pb-2.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <Button type="button" variant="ghost" size="sm" onClick={onBack}>
+              <ArrowLeft className="mr-1 size-3.5" />
+              Bundles
+            </Button>
+            <div className="h-5 w-px bg-slate-200" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="truncate text-base font-semibold text-slate-900">{bundle.name}</h2>
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600">
+                  {includedSources.length} feeds
+                </span>
+                <button
+                  type="button"
+                  disabled={!isAdmin}
+                  onClick={toggleStar}
+                  aria-label={bundle.starred ? "Unstar bundle" : "Star bundle"}
+                  className={`rounded-full p-1 transition ${
+                    isAdmin ? "hover:bg-slate-100" : "cursor-default"
                   }`}
-                />
-              </button>
+                >
+                  <Star
+                    className={`size-4 ${
+                      bundle.starred ? "fill-amber-400 text-amber-400" : "text-slate-300"
+                    }`}
+                  />
+                </button>
+              </div>
+              {bundle.description && (
+                <p className="truncate text-xs text-slate-500">{bundle.description}</p>
+              )}
             </div>
-            <p className="truncate text-xs text-slate-400">{bundle.xml_url}</p>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={copyXml}>
-            {copied ? <Check className="mr-1.5 size-3.5 text-emerald-600" /> : <Copy className="mr-1.5 size-3.5" />}
-            {copied ? "Copied XML" : "Copy RSS XML"}
-          </Button>
-
-          {isAdmin && (
-            <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={copyXml}>
+              {copied ? (
+                <Check className="mr-1.5 size-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="mr-1.5 size-3.5" />
+              )}
+              {copied ? "Copied XML" : "Copy XML"}
+            </Button>
+            {isAdmin && (
               <Button
                 type="button"
                 variant="outline"
@@ -321,359 +359,555 @@ export default function BundleDetailView({
                 <RefreshCw className={`mr-1.5 size-3.5 ${refresh.isPending ? "animate-spin" : ""}`} />
                 Refresh
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={alreadyInReader || createReaderFeed.isPending}
-                onClick={handleAddToReader}
-              >
-                <BookmarkPlus className="mr-1.5 size-3.5" />
-                {alreadyInReader ? "In Reader" : "Add to Reader"}
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                onClick={() => setConfirmDelete(true)}
-              >
-                <Trash2 className="mr-1 size-3.5" />
-                Delete
-              </Button>
-            </>
-          )}
+            )}
+          </div>
+        </div>
+
+        {/* Overview | Filters Sub-tabs */}
+        <div className="flex items-center gap-6 px-6" role="tablist" aria-label="Bundle views">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "overview"}
+            onClick={() => setActiveTab("overview")}
+            className={`relative border-b-2 py-2.5 text-sm font-medium transition ${
+              activeTab === "overview"
+                ? "border-slate-900 text-slate-900"
+                : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            Overview
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "filters"}
+            onClick={() => setActiveTab("filters")}
+            className={`relative inline-flex items-center gap-1.5 border-b-2 py-2.5 text-sm font-medium transition ${
+              activeTab === "filters"
+                ? "border-slate-900 text-slate-900"
+                : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            Filters
+            {activeFilterCount > 0 && (
+              <span className="rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-slate-700">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
-      {/* Split Filters + Live Preview */}
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(360px,460px)_1fr]">
-        {/* Left Column: Configuration & Filters */}
-        <section
-          aria-label="Bundle filters and configuration"
-          className="flex min-h-0 flex-col border-b border-slate-200 bg-white lg:border-r lg:border-b-0"
-        >
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-            {!isAdmin && (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                View-only mode. Ask a team admin to modify bundle filters or sources.
-              </div>
-            )}
+      {/* Tab Content */}
+      {activeTab === "overview" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-6">
+          <div className="mx-auto flex max-w-6xl flex-col gap-6 lg:flex-row lg:items-start">
+            {/* Left/Main Column: Bundle URL Bar + Article Feed List */}
+            <div className="min-w-0 flex-1 space-y-5">
+              {/* Prominent Bundle URL Bar */}
+              <section
+                aria-label="Bundle XML URL"
+                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+              >
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold tracking-wide text-slate-700 uppercase">
+                      Bundle URL
+                    </span>
+                    <a
+                      href={bundle.xml_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Open bundle XML in new tab"
+                      className="rounded p-0.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                    >
+                      <ExternalLink className="size-3.5" />
+                    </a>
+                  </div>
+                  <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-slate-600">
+                    XML
+                  </span>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <Input
+                    readOnly
+                    value={bundle.xml_url}
+                    aria-label="Bundle XML URL"
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="h-9 flex-1 bg-slate-50 font-mono text-xs text-slate-800"
+                  />
+                  <Button type="button" size="sm" onClick={copyXml} className="h-9 shrink-0 px-4">
+                    {copied ? (
+                      <Check className="mr-1.5 size-3.5" />
+                    ) : (
+                      <Copy className="mr-1.5 size-3.5" />
+                    )}
+                    {copied ? "Copied" : "Copy"}
+                  </Button>
+                </div>
+              </section>
 
-            {/* Name & Description */}
-            <div className="grid gap-3">
-              <div className="grid gap-1.5">
-                <Label htmlFor="bundle-name">Bundle Name</Label>
-                <Input
-                  id="bundle-name"
-                  value={name}
-                  disabled={!isAdmin}
-                  onChange={(e) => setName(e.target.value)}
-                  maxLength={120}
+              {/* Live Article Feed List */}
+              <section aria-label="Bundle feed articles" className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-slate-900">Feed Output</h3>
+                    <span className="text-xs text-slate-500">
+                      {previewQuery.isLoading
+                        ? "Loading…"
+                        : `${previewItems.length} post${previewItems.length === 1 ? "" : "s"}`}
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={previewQuery.isFetching}
+                    onClick={() => void previewQuery.refetch()}
+                  >
+                    <RefreshCw
+                      className={`mr-1 size-3 ${previewQuery.isFetching ? "animate-spin" : ""}`}
+                    />
+                    Reload
+                  </Button>
+                </div>
+
+                <FeedArticleList
+                  items={previewItems}
+                  isLoading={previewQuery.isLoading}
+                  isError={previewQuery.isError}
+                  error={previewQuery.error}
+                  compact={false}
                 />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="bundle-desc">Description</Label>
-                <Input
-                  id="bundle-desc"
-                  value={description}
-                  disabled={!isAdmin}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Optional summary of this bundle"
-                  maxLength={500}
-                />
-              </div>
+              </section>
             </div>
 
-            {/* Included Sources */}
-            <div className="rounded-xl border border-slate-200 p-3.5">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-semibold tracking-wide text-slate-800 uppercase">
-                  Included Sources ({sourceIds.includes("*") ? sources.length : sourceIds.length})
-                </span>
-                {isAdmin && (
-                  <div className="flex gap-2 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setSourceIds(sources.map((s) => s.id))}
-                      className="font-medium text-slate-600 hover:text-slate-900"
-                    >
-                      All
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSourceIds([])}
-                      className="font-medium text-slate-500 hover:text-slate-900"
-                    >
-                      Clear
-                    </button>
-                  </div>
+            {/* Right Sidebar (lg:w-80) */}
+            <aside className="w-full shrink-0 space-y-4 lg:w-80">
+              {/* Settings Card */}
+              <section
+                aria-label="Bundle settings"
+                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+              >
+                <h3 className="mb-3 text-xs font-semibold tracking-wide text-slate-700 uppercase">
+                  Settings
+                </h3>
+                <div className="grid gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActiveTab("filters")}
+                    className="justify-start"
+                  >
+                    <SlidersHorizontal className="mr-2 size-3.5 text-slate-500" />
+                    Edit Filters
+                    {activeFilterCount > 0 && (
+                      <span className="ml-auto rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </Button>
+
+                  {isAdmin && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={refresh.isPending}
+                        onClick={handleRefresh}
+                        className="justify-start"
+                      >
+                        <RefreshCw
+                          className={`mr-2 size-3.5 text-slate-500 ${
+                            refresh.isPending ? "animate-spin" : ""
+                          }`}
+                        />
+                        Refresh Sources
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={updateBundle.isPending}
+                        onClick={toggleStar}
+                        className="justify-start"
+                      >
+                        <Star
+                          className={`mr-2 size-3.5 ${
+                            bundle.starred ? "fill-amber-400 text-amber-400" : "text-slate-400"
+                          }`}
+                        />
+                        {bundle.starred ? "Starred" : "Star Bundle"}
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={alreadyInReader || createReaderFeed.isPending}
+                        onClick={handleAddToReader}
+                        className="justify-start"
+                      >
+                        <BookmarkPlus className="mr-2 size-3.5 text-slate-500" />
+                        {alreadyInReader ? "In Reader" : "Add to Reader"}
+                      </Button>
+
+                      <div className="my-0.5 border-t border-slate-100" />
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setConfirmDelete(true)}
+                        className="justify-start text-red-600 hover:bg-red-50 hover:text-red-700"
+                      >
+                        <Trash2 className="mr-2 size-3.5" />
+                        Delete Bundle
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </section>
+
+              {/* Feeds (N) Card */}
+              <section
+                aria-label="Included feeds"
+                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+              >
+                <div className="mb-3 flex items-center justify-between">
+                  <h3 className="text-xs font-semibold tracking-wide text-slate-700 uppercase">
+                    Feeds ({includedSources.length})
+                  </h3>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => setActiveTab("filters")}
+                    className="text-xs text-slate-600 hover:text-slate-900"
+                  >
+                    Manage
+                  </Button>
+                </div>
+
+                {includedSources.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-5 text-center text-xs text-slate-400">
+                    No sources selected in this bundle.
+                  </p>
+                ) : (
+                  <ul className="max-h-80 space-y-2 overflow-y-auto pr-1">
+                    {includedSources.map((src) => (
+                      <li
+                        key={src.id}
+                        className="flex items-start gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 px-2.5 py-2"
+                      >
+                        <span
+                          className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md border ${platformBadgeClasses(src.kind)}`}
+                          title={SOURCE_KIND_LABELS[src.kind] || src.kind}
+                        >
+                          <Rss className="size-3" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-xs font-medium text-slate-900">
+                              {src.name}
+                            </span>
+                            <span
+                              className={`shrink-0 rounded-full border px-1.5 py-0 text-[10px] font-medium ${platformBadgeClasses(src.kind)}`}
+                            >
+                              {SOURCE_KIND_LABELS[src.kind] || src.kind}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-[11px] text-slate-400">{src.url}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 )}
+              </section>
+            </aside>
+          </div>
+        </div>
+      ) : (
+        /* Filters Tab: Split Configuration + Live Filtered Preview */
+        <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(360px,460px)_1fr]">
+          {/* Left Column: Configuration & Filters */}
+          <section
+            aria-label="Bundle filters and configuration"
+            className="flex min-h-0 flex-col border-b border-slate-200 bg-white lg:border-r lg:border-b-0"
+          >
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+              {!isAdmin && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                  View-only mode. Ask a team admin to modify bundle filters or sources.
+                </div>
+              )}
+
+              {/* Name & Description */}
+              <div className="grid gap-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="bundle-name">Bundle Name</Label>
+                  <Input
+                    id="bundle-name"
+                    value={name}
+                    disabled={!isAdmin}
+                    onChange={(e) => setName(e.target.value)}
+                    maxLength={120}
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="bundle-desc">Description</Label>
+                  <Input
+                    id="bundle-desc"
+                    value={description}
+                    disabled={!isAdmin}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Optional summary of this bundle"
+                    maxLength={500}
+                  />
+                </div>
               </div>
-              <Input
-                type="search"
-                value={sourceSearch}
-                onChange={(e) => setSourceSearch(e.target.value)}
-                placeholder="Search sources…"
-                className="mb-2 h-8 text-xs"
+
+              {/* Included Sources */}
+              <div className="rounded-xl border border-slate-200 p-3.5">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-semibold tracking-wide text-slate-800 uppercase">
+                    Included Sources ({sourceIds.includes("*") ? sources.length : sourceIds.length})
+                  </span>
+                  {isAdmin && (
+                    <div className="flex gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setSourceIds(sources.map((s) => s.id))}
+                        className="font-medium text-slate-600 hover:text-slate-900"
+                      >
+                        All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSourceIds([])}
+                        className="font-medium text-slate-500 hover:text-slate-900"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <Input
+                  type="search"
+                  value={sourceSearch}
+                  onChange={(e) => setSourceSearch(e.target.value)}
+                  placeholder="Search sources…"
+                  className="mb-2 h-8 text-xs"
+                />
+                <div className="max-h-48 space-y-1 overflow-y-auto pr-1">
+                  {visibleSources.map((src) => {
+                    const checked = sourceIds.includes("*") || sourceIds.includes(src.id);
+                    return (
+                      <label
+                        key={src.id}
+                        className={`flex items-center gap-2 rounded-lg px-2 py-1 text-xs ${
+                          isAdmin ? "cursor-pointer hover:bg-slate-50" : "cursor-default"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={!isAdmin}
+                          checked={checked}
+                          onChange={() => toggleSourceId(src.id)}
+                          className="size-3.5 accent-slate-900"
+                        />
+                        <span className="truncate font-medium text-slate-800">{src.name}</span>
+                        <span className="ml-auto shrink-0 text-[10px] text-slate-400">
+                          {src.kind}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Global Filters */}
+              <div className="rounded-xl border border-slate-200 p-3.5">
+                <h3 className="mb-2.5 text-xs font-semibold tracking-wide text-slate-800 uppercase">
+                  Global Filters
+                </h3>
+                <div className="grid gap-2 text-xs text-slate-700">
+                  <CheckboxRow
+                    label="Hide posts with no images"
+                    checked={hideNoImage}
+                    disabled={!isAdmin}
+                    onChange={setHideNoImage}
+                  />
+                  <CheckboxRow
+                    label="Hide posts with no description"
+                    checked={hideNoDesc}
+                    disabled={!isAdmin}
+                    onChange={setHideNoDesc}
+                  />
+                  <CheckboxRow
+                    label="Hide duplicate titles"
+                    checked={dedupTitles}
+                    disabled={!isAdmin}
+                    onChange={setDedupTitles}
+                  />
+                  <CheckboxRow
+                    label="Hide duplicate descriptions"
+                    checked={dedupDescs}
+                    disabled={!isAdmin}
+                    onChange={setDedupDescs}
+                  />
+                  <CheckboxRow
+                    label="Clean title (strip site suffix)"
+                    checked={cleanTitle}
+                    disabled={!isAdmin}
+                    onChange={setCleanTitle}
+                  />
+                </div>
+              </div>
+
+              {/* Whitelist */}
+              <KeywordFilterCard
+                title="Whitelist"
+                tone="emerald"
+                hint="Keep only posts matching at least one keyword."
+                keywords={whitelist}
+                fields={wlFields}
+                disabled={!isAdmin}
+                onChangeKeywords={setWhitelist}
+                onToggleField={(f) => toggleField(f, wlFields, setWlFields)}
               />
-              <div className="max-h-48 space-y-1 overflow-y-auto pr-1">
-                {visibleSources.map((src) => {
-                  const checked = sourceIds.includes("*") || sourceIds.includes(src.id);
-                  return (
-                    <label
-                      key={src.id}
-                      className={`flex items-center gap-2 rounded-lg px-2 py-1 text-xs ${
-                        isAdmin ? "cursor-pointer hover:bg-slate-50" : "cursor-default"
+
+              {/* Blacklist */}
+              <KeywordFilterCard
+                title="Blacklist"
+                tone="rose"
+                hint="Exclude any post matching these keywords."
+                keywords={blacklist}
+                fields={blFields}
+                disabled={!isAdmin}
+                onChangeKeywords={setBlacklist}
+                onToggleField={(f) => toggleField(f, blFields, setBlFields)}
+              />
+
+              {/* Age & Limit */}
+              <div className="rounded-xl border border-slate-200 p-3.5">
+                <h3 className="mb-2.5 text-xs font-semibold tracking-wide text-slate-800 uppercase">
+                  Auto-Hide Older Posts & Limit
+                </h3>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {AGE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      disabled={!isAdmin}
+                      onClick={() => setMaxAgeHours(preset.hours)}
+                      className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                        maxAgeHours === preset.hours
+                          ? "border-slate-900 bg-slate-900 text-white"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                       }`}
                     >
-                      <input
-                        type="checkbox"
-                        disabled={!isAdmin}
-                        checked={checked}
-                        onChange={() => toggleSourceId(src.id)}
-                        className="size-3.5 accent-slate-900"
-                      />
-                      <span className="truncate font-medium text-slate-800">{src.name}</span>
-                      <span className="ml-auto shrink-0 text-[10px] text-slate-400">
-                        {src.kind}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Global Filters */}
-            <div className="rounded-xl border border-slate-200 p-3.5">
-              <h3 className="mb-2.5 text-xs font-semibold tracking-wide text-slate-800 uppercase">
-                Global Filters
-              </h3>
-              <div className="grid gap-2 text-xs text-slate-700">
-                <CheckboxRow
-                  label="Hide posts with no images"
-                  checked={hideNoImage}
-                  disabled={!isAdmin}
-                  onChange={setHideNoImage}
-                />
-                <CheckboxRow
-                  label="Hide posts with no description"
-                  checked={hideNoDesc}
-                  disabled={!isAdmin}
-                  onChange={setHideNoDesc}
-                />
-                <CheckboxRow
-                  label="Hide duplicate titles"
-                  checked={dedupTitles}
-                  disabled={!isAdmin}
-                  onChange={setDedupTitles}
-                />
-                <CheckboxRow
-                  label="Hide duplicate descriptions"
-                  checked={dedupDescs}
-                  disabled={!isAdmin}
-                  onChange={setDedupDescs}
-                />
-                <CheckboxRow
-                  label="Clean title (strip site suffix)"
-                  checked={cleanTitle}
-                  disabled={!isAdmin}
-                  onChange={setCleanTitle}
-                />
-              </div>
-            </div>
-
-            {/* Whitelist */}
-            <KeywordFilterCard
-              title="Whitelist"
-              tone="emerald"
-              hint="Keep only posts matching at least one keyword."
-              keywords={whitelist}
-              fields={wlFields}
-              disabled={!isAdmin}
-              onChangeKeywords={setWhitelist}
-              onToggleField={(f) => toggleField(f, wlFields, setWlFields)}
-            />
-
-            {/* Blacklist */}
-            <KeywordFilterCard
-              title="Blacklist"
-              tone="rose"
-              hint="Exclude any post matching these keywords."
-              keywords={blacklist}
-              fields={blFields}
-              disabled={!isAdmin}
-              onChangeKeywords={setBlacklist}
-              onToggleField={(f) => toggleField(f, blFields, setBlFields)}
-            />
-
-            {/* Age & Limit */}
-            <div className="rounded-xl border border-slate-200 p-3.5">
-              <h3 className="mb-2.5 text-xs font-semibold tracking-wide text-slate-800 uppercase">
-                Auto-Hide Older Posts & Limit
-              </h3>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {AGE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    disabled={!isAdmin}
-                    onClick={() => setMaxAgeHours(preset.hours)}
-                    className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
-                      maxAgeHours === preset.hours
-                        ? "border-slate-900 bg-slate-900 text-white"
-                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <div className="grid gap-1">
-                  <Label htmlFor="bundle-age" className="text-xs text-slate-600">
-                    Older than (hours)
-                  </Label>
-                  <Input
-                    id="bundle-age"
-                    type="number"
-                    min={0}
-                    max={8760}
-                    disabled={!isAdmin}
-                    value={maxAgeHours}
-                    onChange={(e) => setMaxAgeHours(Number(e.target.value))}
-                    className="h-8 text-xs"
-                  />
+                      {preset.label}
+                    </button>
+                  ))}
                 </div>
-                <div className="grid gap-1">
-                  <Label htmlFor="bundle-max-items" className="text-xs text-slate-600">
-                    Max items
-                  </Label>
-                  <Input
-                    id="bundle-max-items"
-                    type="number"
-                    min={1}
-                    max={200}
-                    disabled={!isAdmin}
-                    value={maxItems}
-                    onChange={(e) => setMaxItems(Number(e.target.value))}
-                    className="h-8 text-xs"
-                  />
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <div className="grid gap-1">
+                    <Label htmlFor="bundle-age" className="text-xs text-slate-600">
+                      Older than (hours)
+                    </Label>
+                    <Input
+                      id="bundle-age"
+                      type="number"
+                      min={0}
+                      max={8760}
+                      disabled={!isAdmin}
+                      value={maxAgeHours}
+                      onChange={(e) => setMaxAgeHours(Number(e.target.value))}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                  <div className="grid gap-1">
+                    <Label htmlFor="bundle-max-items" className="text-xs text-slate-600">
+                      Max items
+                    </Label>
+                    <Input
+                      id="bundle-max-items"
+                      type="number"
+                      min={1}
+                      max={200}
+                      disabled={!isAdmin}
+                      value={maxItems}
+                      onChange={(e) => setMaxItems(Number(e.target.value))}
+                      className="h-8 text-xs"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {isAdmin && (
-            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3">
-              <span className="text-xs text-slate-500">
-                {isDirty ? "Unsaved changes" : "All changes saved"}
-              </span>
+            {isAdmin && (
+              <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3">
+                <span className="text-xs text-slate-500">
+                  {isDirty ? "Unsaved changes" : "All changes saved"}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={updateBundle.isPending || !isDirty}
+                  onClick={handleSave}
+                >
+                  <Save className="mr-1.5 size-3.5" />
+                  {updateBundle.isPending ? "Saving…" : "Save Changes"}
+                </Button>
+              </div>
+            )}
+          </section>
+
+          {/* Right Column: Live Filtered Post Preview */}
+          <section
+            aria-label="Live filtered post preview"
+            className="flex min-h-0 flex-col bg-slate-50"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 bg-white/80 px-6 py-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">Live Filtered Post Preview</h3>
+                <p className="text-xs text-slate-500">
+                  {previewQuery.isLoading
+                    ? "Loading posts…"
+                    : `${previewItems.length} matching post${previewItems.length === 1 ? "" : "s"} in XML output`}
+                </p>
+              </div>
               <Button
                 type="button"
-                size="sm"
-                disabled={updateBundle.isPending || !isDirty}
-                onClick={handleSave}
+                variant="outline"
+                size="xs"
+                disabled={previewQuery.isFetching}
+                onClick={() => void previewQuery.refetch()}
               >
-                <Save className="mr-1.5 size-3.5" />
-                {updateBundle.isPending ? "Saving…" : "Save Changes"}
+                <RefreshCw
+                  className={`mr-1 size-3 ${previewQuery.isFetching ? "animate-spin" : ""}`}
+                />
+                Reload Preview
               </Button>
             </div>
-          )}
-        </section>
 
-        {/* Right Column: Live Filtered Post Preview */}
-        <section aria-label="Live filtered post preview" className="flex min-h-0 flex-col bg-slate-50">
-          <div className="flex items-center justify-between border-b border-slate-200 bg-white/80 px-6 py-3">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900">Live Filtered Post Preview</h3>
-              <p className="text-xs text-slate-500">
-                {previewQuery.isLoading
-                  ? "Loading posts…"
-                  : `${previewItems.length} matching post${previewItems.length === 1 ? "" : "s"} in XML output`}
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              disabled={previewQuery.isFetching}
-              onClick={() => void previewQuery.refetch()}
-            >
-              <RefreshCw
-                className={`mr-1 size-3 ${previewQuery.isFetching ? "animate-spin" : ""}`}
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">
+              <FeedArticleList
+                items={previewItems}
+                isLoading={previewQuery.isLoading}
+                isError={previewQuery.isError}
+                error={previewQuery.error}
+                compact
               />
-              Reload Preview
-            </Button>
-          </div>
-
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-6">
-            {previewQuery.isLoading && (
-              <p className="py-12 text-center text-sm text-slate-400">
-                Loading live bundle output…
-              </p>
-            )}
-            {previewQuery.isError && (
-              <p className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                {rssErrorMessage(previewQuery.error)}
-              </p>
-            )}
-            {!previewQuery.isLoading && !previewQuery.isError && previewItems.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">
-                No posts match the current whitelist/blacklist and age filters.
-              </div>
-            )}
-            {previewItems.map((item, idx) => (
-              <article
-                key={item.link || idx}
-                className="flex gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
-              >
-                {item.image_url && isSafeHref(item.image_url) && (
-                  <img
-                    src={item.image_url}
-                    alt=""
-                    loading="lazy"
-                    className="size-20 shrink-0 rounded-xl border border-slate-100 object-cover"
-                  />
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-3">
-                    <h4 className="line-clamp-2 text-sm font-semibold text-slate-900">
-                      {item.title}
-                    </h4>
-                    {item.pub_date && (
-                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
-                        {shortCompactAge(item.pub_date)}
-                      </span>
-                    )}
-                  </div>
-                  {item.description && (
-                    <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-slate-600">
-                      {item.description}
-                    </p>
-                  )}
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
-                    {(item.source_name || item.author) && (
-                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-600">
-                        {item.source_name || item.author}
-                      </span>
-                    )}
-                    {isSafeHref(item.link) && (
-                      <a
-                        href={item.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="ml-auto inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-950"
-                      >
-                        Open post <ExternalLink className="size-3" />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      </div>
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* Delete Bundle Confirmation */}
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
@@ -703,6 +937,118 @@ export default function BundleDetailView({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+function FeedArticleList({
+  items,
+  isLoading,
+  isError,
+  error,
+  compact,
+}: {
+  items: StudioPreviewItem[];
+  isLoading: boolean;
+  isError: boolean;
+  error: unknown;
+  compact: boolean;
+}) {
+  if (isLoading) {
+    return <p className="py-12 text-center text-sm text-slate-400">Loading live bundle output…</p>;
+  }
+  if (isError) {
+    return (
+      <p className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        {rssErrorMessage(error)}
+      </p>
+    );
+  }
+  if (items.length === 0) {
+    return (
+      <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">
+        No posts match the current whitelist/blacklist and age filters.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {items.map((item, idx) => {
+        const hasLink = isSafeHref(item.link);
+        const relTime = compact ? shortCompactAge(item.pub_date) : shortTimeAgo(item.pub_date);
+
+        return (
+          <article
+            key={item.link || idx}
+            className="flex gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+          >
+            {item.image_url && isSafeHref(item.image_url) && (
+              <img
+                src={item.image_url}
+                alt=""
+                loading="lazy"
+                className={`${
+                  compact ? "size-20" : "size-24"
+                } shrink-0 rounded-xl border border-slate-100 object-cover`}
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-3">
+                <h4
+                  className={`${
+                    compact ? "line-clamp-2 text-sm" : "text-sm"
+                  } font-semibold text-slate-900`}
+                >
+                  {hasLink ? (
+                    <a
+                      href={item.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:underline"
+                    >
+                      {item.title}
+                    </a>
+                  ) : (
+                    item.title
+                  )}
+                </h4>
+                {item.pub_date && relTime && (
+                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                    {relTime}
+                  </span>
+                )}
+              </div>
+              {item.description && (
+                <p
+                  className={`mt-1.5 text-xs leading-relaxed text-slate-600 ${
+                    compact ? "line-clamp-3" : "whitespace-pre-line"
+                  }`}
+                >
+                  {item.description}
+                </p>
+              )}
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
+                {(item.source_name || item.author) && (
+                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-600">
+                    {item.source_name || item.author}
+                  </span>
+                )}
+                {hasLink && (
+                  <a
+                    href={item.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ml-auto inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-950"
+                  >
+                    Open post <ExternalLink className="size-3" />
+                  </a>
+                )}
+              </div>
+            </div>
+          </article>
+        );
+      })}
     </div>
   );
 }
