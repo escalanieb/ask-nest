@@ -40,6 +40,44 @@ export interface NewsSnapshot {
   payload: Record<string, unknown>;
 }
 
+export interface ReportRawRound {
+  round_number: number;
+  captured_at?: string | null;
+  overall_sentiment: string;
+  positive: number;
+  negative: number;
+  neutral: number;
+  risk_level: number;
+  platform_comments: number;
+  analyzed_comments: number;
+  reaction_count: number;
+  reactions: ReactionCounts;
+  views: number;
+  shares: number;
+  comments: string[];
+}
+
+export interface ReportRawLink {
+  id: number;
+  title: string;
+  link: string;
+  source?: string | null;
+  analysis_type: AnalysisType;
+  overall_sentiment: string;
+  positive: number;
+  negative: number;
+  neutral: number;
+  risk_level: number;
+  platform_comments: number;
+  analyzed_comments: number;
+  reaction_count: number;
+  reactions: ReactionCounts;
+  views: number;
+  shares: number;
+  stored_comment_count: number;
+  rounds: ReportRawRound[];
+}
+
 export interface ReactionCounts {
   like?: number;
   love?: number;
@@ -72,6 +110,7 @@ export interface NewsItem {
   like_count_only?: boolean | null;
   share_count?: number | null;
   reactions?: ReactionCounts | null;
+  raw_comments?: string[] | null;
   user_id: number | null;
   created_at: string;
   updated_at: string;
@@ -136,6 +175,7 @@ export interface AnalysisBatch {
 }
 
 export interface BatchSummaryReport {
+  version?: number;
   batch_id: number;
   batch_name: string;
   generated_at: string;
@@ -146,6 +186,33 @@ export interface BatchSummaryReport {
   average_sentiment: { positive: number; negative: number; neutral: number };
   highest_risk_level: number;
   executive_summary: string;
+  analysis_subject?: string | null;
+  analysis_context?: string | null;
+  sentiment_counts?: Record<string, number>;
+  raw_totals: {
+    platform_comments: number;
+    analyzed_comments: number;
+    stored_comments: number;
+    reactions: number;
+    views: number;
+    shares: number;
+  };
+  reaction_totals: ReactionCounts;
+  round_trends?: Array<{
+    round_number: number;
+    positive: number;
+    negative: number;
+    neutral: number;
+    risk_level: number;
+    analyzed_comments: number;
+    reaction_count: number;
+    views: number;
+    shares: number;
+    link_count: number;
+  }>;
+  themes?: Array<{ theme: string; count: number }>;
+  recommendations?: string[];
+  links: ReportRawLink[];
 }
 
 export type NewsFeedItem =

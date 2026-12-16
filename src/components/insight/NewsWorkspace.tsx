@@ -44,12 +44,15 @@ import { rssAutomationApi } from "@/services/rssAutomationApi";
 import type {
   AnalysisBatch,
   AnalysisType,
+  BatchSummaryReport,
   NewsItem,
   NewsSnapshot,
   PaginatedNewsFeedResponse,
   Sentiment,
 } from "@/types/insight";
+import { BatchReportDialog } from "@/components/insight/BatchReportDialog";
 import { ExportDialog } from "@/components/insight/ExportDialog";
+import { RawAnalysisData } from "@/components/insight/RawAnalysisData";
 import {
   AnalysisFocusFields,
 } from "@/components/insight/AnalysisFocusFields";
@@ -1082,6 +1085,7 @@ export default function NewsWorkspace() {
   const [deleteTarget, setDeleteTarget] = useState<NewsItem | null>(null);
   const [stopTarget, setStopTarget] = useState<NewsItem | null>(null);
   const [sentimentTarget, setSentimentTarget] = useState<NewsItem | null>(null);
+  const [batchReportTarget, setBatchReportTarget] = useState<AnalysisBatch | null>(null);
   const [exportTarget, setExportTarget] = useState<NewsItem | null>(null);
   const [exportingFormat, setExportingFormat] = useState<"xlsx" | "csv" | null>(null);
   const [bulkExportingFormat, setBulkExportingFormat] = useState<"xlsx" | "csv" | null>(null);
@@ -1154,6 +1158,16 @@ export default function NewsWorkspace() {
     queryFn: () => insightFetch<{ data: NewsSnapshot[] }>(`/news/${sentimentTarget?.id}/snapshots`),
     enabled: Boolean(sentimentTarget?.id && sentimentTarget.analysis_type === "comprehensive"),
     refetchInterval: sentimentTarget?.analysis_type === "comprehensive" ? 60 * 1000 : false,
+    retry: false,
+  });
+
+  const batchReportQuery = useQuery({
+    queryKey: ["insight-batch-report", batchReportTarget?.id],
+    queryFn: () =>
+      insightFetch<{ data: BatchSummaryReport }>(
+        `/analysis-batches/${batchReportTarget?.id}/report`,
+      ),
+    enabled: Boolean(batchReportTarget?.id),
     retry: false,
   });
 
@@ -1707,7 +1721,7 @@ export default function NewsWorkspace() {
                 {batch.report_ready && (
                   batch.report_status === "ready" ? (
                     <>
-                      <Button size="sm" variant="outline" className="rounded-full" onClick={() => openBatchReportPdf(batch)}>
+                      <Button size="sm" variant="outline" className="rounded-full" onClick={() => setBatchReportTarget(batch)}>
                         <FileText className="size-4" /> View report
                       </Button>
                       <Button size="sm" variant="ghost" className="rounded-full" title="Download PDF" onClick={() => openBatchReportPdf(batch, true)}>
@@ -2856,6 +2870,17 @@ export default function NewsWorkspace() {
         </DialogContent>
       </Dialog>
 
+      <BatchReportDialog
+        batch={batchReportTarget}
+        report={batchReportQuery.data?.data}
+        loading={batchReportQuery.isLoading}
+        open={Boolean(batchReportTarget)}
+        onOpenChange={(open) => !open && setBatchReportTarget(null)}
+        onDownload={() => {
+          if (batchReportTarget) void openBatchReportPdf(batchReportTarget, true);
+        }}
+      />
+
       {/* ── Details Dialog ── */}
       <Dialog
         open={Boolean(sentimentTarget)}
@@ -3030,6 +3055,11 @@ export default function NewsWorkspace() {
                     )}
                   </section>
                 )}
+
+                <RawAnalysisData
+                  news={sentimentTarget}
+                  snapshots={snapshotsQuery.data?.data ?? []}
+                />
 
                 <div className="grid gap-4 lg:grid-cols-[1.35fr_0.85fr]">
                   <div className="space-y-4">
