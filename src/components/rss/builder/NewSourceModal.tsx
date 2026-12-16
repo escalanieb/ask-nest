@@ -57,7 +57,7 @@ const SUPPORTED_PLATFORMS: PlatformOption[] = [
     id: "threads",
     name: "Threads",
     defaultKind: "threads_profile",
-    subtitle: "Public profiles",
+    subtitle: "Profiles & keyword search",
     placeholder: "https://www.threads.com/@gmanews",
     iconBg: "bg-neutral-100 text-neutral-900 border-neutral-300",
   },
@@ -90,6 +90,10 @@ const SUBTYPE_PILLS: Partial<
   x: [
     { kind: "x_profile", label: "Profile" },
     { kind: "x_search", label: "Search" },
+  ],
+  threads: [
+    { kind: "threads_profile", label: "Profile" },
+    { kind: "threads_search", label: "Search" },
   ],
 };
 
@@ -192,8 +196,14 @@ function NewFeedForm({
   const subtypePills = activePlatform ? SUBTYPE_PILLS[activePlatform] : undefined;
 
   const placeholder =
-    activePlatformOption?.placeholder ??
-    "Enter URL (Facebook, X, Threads, Reddit, or Webpage)...";
+    effectiveKind === "threads_search"
+      ? "Enter keyword or https://www.threads.com/search?q=impeachment"
+      : effectiveKind === "x_search"
+        ? "Enter keyword or https://x.com/search?q=impeachment&f=live"
+        : effectiveKind === "fb_search"
+          ? "Enter keyword or https://www.facebook.com/search/posts/?q=impeachment"
+          : (activePlatformOption?.placeholder ??
+            "Enter URL (Facebook, X, Threads, Reddit, or Webpage)...");
 
   const handleUrlChange = (nextUrl: string) => {
     setUrl(nextUrl);
@@ -210,13 +220,29 @@ function NewFeedForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanUrl = normalizeAppUrl(url);
+    const rawInput = url.trim();
+    let targetUrl = rawInput;
+    if (rawInput && !/^https?:\/\//i.test(rawInput)) {
+      if (effectiveKind === "threads_search") {
+        targetUrl = `https://www.threads.com/search?q=${encodeURIComponent(rawInput)}&serp_type=default`;
+      } else if (effectiveKind === "x_search") {
+        targetUrl = `https://x.com/search?q=${encodeURIComponent(rawInput)}&src=typed_query&f=live`;
+      } else if (effectiveKind === "fb_search") {
+        targetUrl = `https://www.facebook.com/search/posts/?q=${encodeURIComponent(rawInput)}`;
+      }
+    }
+    const cleanUrl = normalizeAppUrl(targetUrl);
     if (!cleanUrl) {
-      setError("Paste a valid http:// or https:// URL.");
+      setError("Paste a valid http:// or https:// URL (or enter a search keyword).");
       urlInputRef.current?.focus();
       return;
     }
-    const cleanName = name.trim() || suggestSourceNameFromUrl(cleanUrl) || "Untitled Feed";
+    const cleanName =
+      name.trim() ||
+      (effectiveKind.endsWith("_search") && !/^https?:\/\//i.test(rawInput)
+        ? `${SOURCE_KIND_LABELS[effectiveKind]}: ${rawInput}`
+        : suggestSourceNameFromUrl(cleanUrl)) ||
+      "Untitled Feed";
     setError("");
 
     try {

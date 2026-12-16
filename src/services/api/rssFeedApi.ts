@@ -6,6 +6,7 @@ export type RssSourceKind =
   | "x_profile"
   | "x_search"
   | "threads_profile"
+  | "threads_search"
   | "reddit_sub"
   | "web";
 

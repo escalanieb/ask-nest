@@ -27,6 +27,7 @@ const SOURCE_KIND_LABELS: Record<RssSourceKind, string> = {
   x_profile: "X Profile",
   x_search: "X Search",
   threads_profile: "Threads Profile",
+  threads_search: "Threads Search",
   reddit_sub: "Reddit Subreddit",
   web: "Web Page",
 };

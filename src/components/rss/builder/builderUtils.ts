@@ -9,6 +9,7 @@ export const SOURCE_KIND_LABELS: Record<StudioSourceKind, string> = {
   x_profile: "X Profile",
   x_search: "X Search",
   threads_profile: "Threads",
+  threads_search: "Threads Search",
   reddit_sub: "Reddit",
   web: "Website",
 };
@@ -25,7 +26,7 @@ export const PLATFORM_PILLS: Array<{ id: PlatformGroup; label: string }> = [
 export function platformGroupForKind(kind: StudioSourceKind | string): PlatformGroup {
   if (kind.startsWith("fb_")) return "facebook";
   if (kind.startsWith("x_")) return "x";
-  if (kind === "threads_profile") return "threads";
+  if (kind.startsWith("threads_")) return "threads";
   if (kind === "reddit_sub") return "reddit";
   return "web";
 }
@@ -62,7 +63,7 @@ export function detectSourceKindFromUrl(rawUrl: string): StudioSourceKind {
       return /^\/(i\/)?search\b/i.test(path) ? "x_search" : "x_profile";
     }
     if (/(^|\.)(threads\.com|threads\.net)$/i.test(host)) {
-      return "threads_profile";
+      return /^\/search\b/i.test(path) ? "threads_search" : "threads_profile";
     }
     if (/(^|\.)reddit\.com$/i.test(host) && /^\/r\/[^/]+/i.test(path)) {
       return "reddit_sub";

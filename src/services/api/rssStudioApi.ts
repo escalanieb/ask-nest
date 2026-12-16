@@ -7,6 +7,7 @@ export type StudioSourceKind =
   | "x_profile"
   | "x_search"
   | "threads_profile"
+  | "threads_search"
   | "reddit_sub"
   | "web";
 
