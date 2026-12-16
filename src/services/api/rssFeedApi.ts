@@ -1,5 +1,15 @@
 import { apiFetch } from "./_fetch";
 
+export type RssSourceKind =
+  | "fb_page"
+  | "fb_group"
+  | "x_profile"
+  | "x_search"
+  | "threads_profile"
+  | "threads_search"
+  | "reddit_sub"
+  | "web";
+
 export interface RssFeed {
   id: number;
   name: string;
@@ -15,6 +25,39 @@ export interface RssFeedInput {
   url: string;
   category?: string;
   active?: boolean;
+  source_kind?: RssSourceKind;
+}
+
+export interface RssEngineBundle {
+  slug: string;
+  name: string;
+  description: string | null;
+  source_count: number;
+  item_count: number;
+  enabled: boolean;
+  xml_url: string;
+}
+
+export interface RssEngineStatus {
+  poller_status: string;
+  session_status: string;
+  refresh_in_progress: boolean;
+  last_cycle_at: string | null;
+  source_count: number;
+  bundle_count: number;
+  bundles: RssEngineBundle[];
+}
+
+export interface RssSyncBundlesResult {
+  created: number;
+  existing: number;
+  total: number;
+}
+
+export interface RssRefreshResult {
+  status: string;
+  target_count: number;
+  source_ids: string[];
 }
 
 export interface RssItem {
@@ -54,4 +97,12 @@ export const rssFeedApi = {
     }),
 
   remove: (id: number): Promise<void> => apiFetch<void>(`/rss/feeds/${id}`, { method: "DELETE" }),
+
+  engineStatus: (): Promise<RssEngineStatus> => apiFetch<RssEngineStatus>("/rss/engine/status"),
+
+  syncBundles: (): Promise<RssSyncBundlesResult> =>
+    apiFetch<RssSyncBundlesResult>("/rss/engine/sync-bundles", { method: "POST" }),
+
+  refreshFeed: (id: number): Promise<RssRefreshResult> =>
+    apiFetch<RssRefreshResult>(`/rss/feeds/${id}/refresh`, { method: "POST" }),
 };

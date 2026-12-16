@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowRight, CheckCircle2, ChevronDown, Clock3, Plus, Radio, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, Clock3, Plus, Radio, RefreshCw, ShieldCheck, Zap } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Toaster, toast } from "sonner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,8 +23,14 @@ import {
   DEFAULT_ANALYSIS_SUBJECT,
 } from "@/components/insight/analysisFocusTemplates";
 import RssFeedFormDialog from "../../components/rss/RssFeedFormDialog";
+import RssFeedBuilder from "../../components/rss/builder/RssFeedBuilder";
 import { useAuthStore } from "../../stores/useAuthStore";
-import { useRssFeedMutations, useRssFeeds, useRssItems } from "../../hooks/useRssFeeds";
+import {
+  useRssEngineStatus,
+  useRssFeedMutations,
+  useRssFeeds,
+  useRssItems,
+} from "../../hooks/useRssFeeds";
 import { isSafeHref } from "../../lib/appRegistry";
 import {
   filterItems,
@@ -66,11 +73,14 @@ export default function RssPage() {
   const isAdmin = useAuthStore((s) => s.user?.role === "admin");
   const feedsQuery = useRssFeeds();
   const feeds = useMemo(() => feedsQuery.data ?? [], [feedsQuery.data]);
-  const { update, remove } = useRssFeedMutations();
+  const { update, remove, syncBundles, refreshFeed } = useRssFeedMutations();
 
   // The selected feed lives in the URL (?feed=12) so a view can be shared or reloaded.
   const [params, setParams] = useSearchParams();
-  const view = params.get("view") === "analysis" ? "analysis" : "articles";
+  const rawView = params.get("view");
+  const view = rawView === "analysis" ? "analysis" : rawView === "builder" ? "builder" : "articles";
+  const engineStatusQuery = useRssEngineStatus(view === "articles");
+  const engineStatus = engineStatusQuery.data;
   const queryClient = useQueryClient();
   const insightSessionQuery = useQuery({
     queryKey: ["insight-session"],
@@ -155,17 +165,79 @@ export default function RssPage() {
     );
   };
 
+  const handleSyncBundles = () => {
+    setActionError("");
+    syncBundles.mutate(undefined, {
+      onSuccess: (res) => {
+        toast.success(
+          res.created > 0
+            ? `Synced ${res.created} new bundle${res.created === 1 ? "" : "s"} (${res.total} total).`
+            : `All ${res.total} self-hosted bundles already synced.`,
+        );
+      },
+      onError: (e) => {
+        const msg = rssErrorMessage(e);
+        setActionError(msg);
+        toast.error(msg);
+      },
+    });
+  };
+
+  const forceScrape = (feed: RssFeed) => {
+    setMenuFor(null);
+    setActionError("");
+    refreshFeed.mutate(feed.id, {
+      onSuccess: (res) => {
+        toast.success(
+          `Scrape started for ${feed.name} (${res.target_count} source${res.target_count === 1 ? "" : "s"}).`,
+        );
+      },
+      onError: (e) => {
+        const msg = rssErrorMessage(e);
+        setActionError(msg);
+        toast.error(msg);
+      },
+    });
+  };
+
   return (
     <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-50">
+      <Toaster position="top-right" richColors />
       <header className="shrink-0 border-b border-slate-200 bg-white px-6 pt-4">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900">RSS Feeds</h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl font-semibold tracking-tight text-slate-900">RSS Feeds</h1>
+              {view === "articles" && engineStatus && (
+                <span
+                  title={`Poller: ${engineStatus.poller_status} · Session: ${engineStatus.session_status}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600"
+                >
+                  <span
+                    className={`size-1.5 rounded-full ${
+                      engineStatus.session_status === "ok" ? "bg-emerald-500" : "bg-amber-500"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  Self-Hosted RSS · {engineStatus.source_count} sources · {engineStatus.bundle_count} bundles
+                </span>
+              )}
+            </div>
             <p className="text-sm text-slate-500">
               Read incoming articles and monitor automatic INSIGHT analysis.
             </p>
           </div>
-          {isAdmin && view === "articles" && <Button onClick={() => openForm()}>+ Add feed</Button>}
+          {isAdmin && view === "articles" && (
+            <div className="flex shrink-0 items-center gap-2">
+              <Button variant="outline" disabled={syncBundles.isPending} onClick={handleSyncBundles}>
+                <RefreshCw
+                  className={`mr-1.5 size-3.5 ${syncBundles.isPending ? "animate-spin" : ""}`}
+                />
+                {syncBundles.isPending ? "Syncing…" : "Sync Bundles"}
+              </Button>
+              <Button onClick={() => openForm()}>+ Add feed</Button>
+            </div>
+          )}
         </div>
         <nav aria-label="RSS views" className="mt-4 flex gap-6">
           <RssViewTab active={view === "articles"} onClick={() => setParams({}, { replace: true })}>
@@ -177,10 +249,18 @@ export default function RssPage() {
           >
             Automatic Analysis
           </RssViewTab>
+          <RssViewTab
+            active={view === "builder"}
+            onClick={() => setParams({ view: "builder" }, { replace: true })}
+          >
+            Feed Builder
+          </RssViewTab>
         </nav>
       </header>
 
-      {view === "analysis" ? (
+      {view === "builder" ? (
+        <RssFeedBuilder isAdmin={isAdmin} />
+      ) : view === "analysis" ? (
         <AutomaticAnalysisPanel
           key={automation ? `${automation.id}:${automation.updated_at}` : "automation-loading"}
           feeds={feeds}
@@ -265,9 +345,12 @@ export default function RssPage() {
                         />
                         <div
                           role="menu"
-                          className="absolute right-1.5 top-full z-20 w-32 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg"
+                          className="absolute right-1.5 top-full z-20 w-36 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg"
                         >
                           <MenuItem onClick={() => openForm(feed)}>Edit</MenuItem>
+                          {feed.url.includes("/report/rss/") && (
+                            <MenuItem onClick={() => forceScrape(feed)}>Force scrape</MenuItem>
+                          )}
                           <MenuItem onClick={() => togglePaused(feed)}>
                             {feed.active ? "Pause" : "Resume"}
                           </MenuItem>

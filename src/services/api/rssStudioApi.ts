@@ -1,0 +1,188 @@
+import { apiFetch } from "./_fetch";
+
+export type StudioSourceKind =
+  | "fb_page"
+  | "fb_group"
+  | "fb_search"
+  | "x_profile"
+  | "x_search"
+  | "threads_profile"
+  | "threads_search"
+  | "reddit_sub"
+  | "web";
+
+export type StudioFilterField = "title" | "description" | "link" | "image_url";
+
+export interface StudioSourceBundleRef {
+  slug: string;
+  name: string;
+}
+
+export interface StudioSource {
+  id: string;
+  name: string;
+  url: string;
+  kind: StudioSourceKind;
+  enabled: boolean;
+  auth_required?: boolean;
+  last_fetched_at: string | null;
+  last_status: string;
+  last_error: string | null;
+  item_count: number;
+  xml_url: string;
+  bundles: StudioSourceBundleRef[];
+}
+
+export interface StudioBundle {
+  slug: string;
+  name: string;
+  description: string;
+  source_ids: string[];
+  whitelist: string[];
+  blacklist: string[];
+  whitelist_fields: StudioFilterField[];
+  blacklist_fields: StudioFilterField[];
+  dedup_titles: boolean;
+  dedup_descriptions: boolean;
+  hide_no_image: boolean;
+  hide_no_description: boolean;
+  clean_title: boolean;
+  starred: boolean;
+  max_age_hours: number;
+  max_items: number;
+  enabled: boolean;
+  item_count?: number;
+  xml_url: string;
+}
+
+export interface StudioSettings {
+  enabled: boolean;
+  poll_interval_minutes: number;
+  concurrency: number;
+  per_source_limit: number;
+}
+
+export interface StudioState {
+  sources: StudioSource[];
+  bundles: StudioBundle[];
+  settings: StudioSettings;
+  poller_status: string;
+  refresh_in_progress: boolean;
+  session_status: string;
+  last_cycle_at: string | null;
+}
+
+export interface StudioPreviewItem {
+  id?: string;
+  source_id?: string;
+  source_name?: string;
+  title: string;
+  description?: string;
+  link: string;
+  author?: string;
+  image_url?: string;
+  pub_date?: string | null;
+  fetched_at?: string | null;
+}
+
+export interface StudioSourcePreview {
+  source: StudioSource;
+  items: StudioPreviewItem[];
+}
+
+export interface StudioBundlePreview {
+  slug: string;
+  items: StudioPreviewItem[];
+}
+
+export interface CreateStudioSourceInput {
+  name: string;
+  url: string;
+  kind?: StudioSourceKind;
+  enabled?: boolean;
+  refresh?: boolean;
+}
+
+export interface UpsertStudioBundleInput {
+  slug?: string;
+  name?: string;
+  description?: string;
+  source_ids?: string[];
+  whitelist?: string[];
+  blacklist?: string[];
+  whitelist_fields?: StudioFilterField[];
+  blacklist_fields?: StudioFilterField[];
+  dedup_titles?: boolean;
+  dedup_descriptions?: boolean;
+  hide_no_image?: boolean;
+  hide_no_description?: boolean;
+  clean_title?: boolean;
+  starred?: boolean;
+  max_age_hours?: number;
+  max_items?: number;
+  enabled?: boolean;
+}
+
+export const rssStudioApi = {
+  getState: (): Promise<StudioState> => apiFetch<StudioState>("/rss/studio/state"),
+
+  getSourcePreview: (sourceId: string): Promise<StudioSourcePreview> =>
+    apiFetch<StudioSourcePreview>(`/rss/studio/sources/${encodeURIComponent(sourceId)}/preview`),
+
+  getBundlePreview: (slug: string): Promise<StudioBundlePreview> =>
+    apiFetch<StudioBundlePreview>(`/rss/studio/bundles/${encodeURIComponent(slug)}/preview`),
+
+  createSource: (input: CreateStudioSourceInput): Promise<StudioSource> =>
+    apiFetch<StudioSource>("/rss/studio/sources", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+
+  deleteSource: (sourceId: string): Promise<{ deleted: string }> =>
+    apiFetch<{ deleted: string }>(`/rss/studio/sources/${encodeURIComponent(sourceId)}`, {
+      method: "DELETE",
+    }),
+
+  toggleSource: (sourceId: string): Promise<StudioSource> =>
+    apiFetch<StudioSource>(`/rss/studio/sources/${encodeURIComponent(sourceId)}/toggle`, {
+      method: "POST",
+    }),
+
+  createBundle: (input: UpsertStudioBundleInput & { name: string }): Promise<StudioBundle> =>
+    apiFetch<StudioBundle>("/rss/studio/bundles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+
+  updateBundle: (slug: string, input: UpsertStudioBundleInput): Promise<StudioBundle> =>
+    apiFetch<StudioBundle>(`/rss/studio/bundles/${encodeURIComponent(slug)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+
+  deleteBundle: (slug: string): Promise<{ deleted: string }> =>
+    apiFetch<{ deleted: string }>(`/rss/studio/bundles/${encodeURIComponent(slug)}`, {
+      method: "DELETE",
+    }),
+
+  refresh: (input: { source_id?: string; bundle_slug?: string }): Promise<{
+    status: string;
+    target_count: number;
+    source_ids: string[];
+  }> =>
+    apiFetch("/rss/studio/refresh", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+
+  updateSettings: (input: Partial<StudioSettings>): Promise<StudioSettings> =>
+    apiFetch<StudioSettings>("/rss/studio/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+};
