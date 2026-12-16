@@ -3,11 +3,23 @@ import { rssFeedApi, type RssFeedInput } from "../services/api/rssFeedApi";
 
 // Same keys as the Map's RSS panel, so both views share one cache.
 const FEEDS_KEY = ["rss-feeds"] as const;
+const ENGINE_STATUS_KEY = ["rss-engine-status"] as const;
 const itemsKey = (id: number) => ["rss-items", id] as const;
 const FIVE_MINUTES = 1000 * 60 * 5;
+const ONE_MINUTE = 1000 * 60;
 
 export function useRssFeeds() {
   return useQuery({ queryKey: FEEDS_KEY, queryFn: rssFeedApi.list, staleTime: FIVE_MINUTES });
+}
+
+export function useRssEngineStatus(enabled = true) {
+  return useQuery({
+    queryKey: ENGINE_STATUS_KEY,
+    queryFn: rssFeedApi.engineStatus,
+    staleTime: ONE_MINUTE,
+    retry: 1,
+    enabled,
+  });
 }
 
 /** Fetches articles for each id in parallel; one failing feed doesn't hide the rest. */
@@ -46,6 +58,21 @@ export function useRssFeedMutations() {
       onSuccess: (_void, id) => {
         client.removeQueries({ queryKey: itemsKey(id) });
         refresh();
+      },
+    }),
+    syncBundles: useMutation({
+      mutationFn: () => rssFeedApi.syncBundles(),
+      onSuccess: () => {
+        refresh();
+        void client.invalidateQueries({ queryKey: ENGINE_STATUS_KEY });
+      },
+    }),
+    refreshFeed: useMutation({
+      mutationFn: (id: number) => rssFeedApi.refreshFeed(id),
+      onSuccess: (_res, id) => {
+        void client.invalidateQueries({ queryKey: itemsKey(id) });
+        void client.invalidateQueries({ queryKey: ["rss-items-multiple"] });
+        void client.invalidateQueries({ queryKey: ENGINE_STATUS_KEY });
       },
     }),
   };
