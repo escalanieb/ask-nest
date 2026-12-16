@@ -224,7 +224,7 @@ function NewFeedForm({
     let targetUrl = rawInput;
     if (rawInput && !/^https?:\/\//i.test(rawInput)) {
       if (effectiveKind === "threads_search") {
-        targetUrl = `https://www.threads.com/search?q=${encodeURIComponent(rawInput)}&serp_type=default`;
+        targetUrl = `https://www.threads.com/search?q=${encodeURIComponent(rawInput)}&serp_type=default&filter=recent`;
       } else if (effectiveKind === "x_search") {
         targetUrl = `https://x.com/search?q=${encodeURIComponent(rawInput)}&src=typed_query&f=live`;
       } else if (effectiveKind === "fb_search") {
