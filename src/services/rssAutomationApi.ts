@@ -9,6 +9,8 @@ export interface RssAutomation {
   source: string;
   enabled: boolean;
   mode: RssAutomationMode;
+  analysis_subject: string;
+  analysis_context: string | null;
   track_days: number | null;
   interval_minutes: number | null;
   active_tracking_count?: number;
@@ -19,6 +21,8 @@ export interface RssAutomation {
 export interface RssAutomationInput {
   enabled: boolean;
   mode: RssAutomationMode;
+  analysis_subject: string;
+  analysis_context?: string | null;
   track_days?: number | null;
   interval_minutes?: number | null;
 }

@@ -14,6 +14,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  AnalysisFocusFields,
+} from "@/components/insight/AnalysisFocusFields";
+import {
+  DEFAULT_ANALYSIS_CONTEXT,
+  DEFAULT_ANALYSIS_SUBJECT,
+} from "@/components/insight/analysisFocusTemplates";
 import RssFeedFormDialog from "../../components/rss/RssFeedFormDialog";
 import { useAuthStore } from "../../stores/useAuthStore";
 import { useRssFeedMutations, useRssFeeds, useRssItems } from "../../hooks/useRssFeeds";
@@ -481,6 +488,12 @@ function AutomaticAnalysisPanel({
   );
   const [trackDaysInput, setTrackDaysInput] = useState(String(automation?.track_days ?? 3));
   const [intervalMinutes, setIntervalMinutes] = useState(automation?.interval_minutes ?? 180);
+  const [analysisSubject, setAnalysisSubject] = useState(
+    automation?.analysis_subject ?? DEFAULT_ANALYSIS_SUBJECT,
+  );
+  const [analysisContext, setAnalysisContext] = useState(
+    automation?.analysis_context ?? DEFAULT_ANALYSIS_CONTEXT,
+  );
 
   const parsedTrackDays = Number(trackDaysInput);
   const trackDaysValid = Number.isInteger(parsedTrackDays)
@@ -497,6 +510,8 @@ function AutomaticAnalysisPanel({
   const settingsInput = (nextEnabled = enabled): RssAutomationInput => ({
     enabled: nextEnabled,
     mode,
+    analysis_subject: analysisSubject.trim(),
+    analysis_context: analysisContext.trim() || null,
     track_days: hasComprehensive ? trackDays : null,
     interval_minutes: hasComprehensive ? intervalMinutes : null,
   });
@@ -694,6 +709,16 @@ function AutomaticAnalysisPanel({
                 />
               </div>
 
+              <div className="mt-6 border-t border-slate-100 pt-6">
+                <AnalysisFocusFields
+                  compact
+                  subject={analysisSubject}
+                  context={analysisContext}
+                  onSubjectChange={setAnalysisSubject}
+                  onContextChange={setAnalysisContext}
+                />
+              </div>
+
               {hasComprehensive && (
                 <div className="mt-6 grid gap-5 border-t border-slate-100 pt-6 lg:grid-cols-[14rem_1fr]">
                   <label className="text-sm font-medium text-slate-700">
@@ -750,7 +775,7 @@ function AutomaticAnalysisPanel({
                 >
                   Delete automation
                 </Button>
-                <Button disabled={!automation || saving || (hasComprehensive && !trackDaysValid)} onClick={save}>
+                <Button disabled={!automation || saving || !analysisSubject.trim() || (hasComprehensive && !trackDaysValid)} onClick={save}>
                   {saving ? "Saving…" : "Save settings"}
                 </Button>
               </div>

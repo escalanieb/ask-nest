@@ -50,6 +50,13 @@ import type {
   Sentiment,
 } from "@/types/insight";
 import { ExportDialog } from "@/components/insight/ExportDialog";
+import {
+  AnalysisFocusFields,
+} from "@/components/insight/AnalysisFocusFields";
+import {
+  DEFAULT_ANALYSIS_CONTEXT,
+  DEFAULT_ANALYSIS_SUBJECT,
+} from "@/components/insight/analysisFocusTemplates";
 
 import {
   AlertDialog,
@@ -124,6 +131,8 @@ interface NewsFormState {
   risk_level: string;
   total_comments: string;
   analysis_type: AnalysisType;
+  analysis_subject: string;
+  analysis_context: string;
   track_days: string;
   interval_minutes: string;
 }
@@ -145,6 +154,8 @@ const emptyFormState: NewsFormState = {
   risk_level: "2/5",
   total_comments: "0",
   analysis_type: "quick",
+  analysis_subject: DEFAULT_ANALYSIS_SUBJECT,
+  analysis_context: DEFAULT_ANALYSIS_CONTEXT,
   track_days: "3",
   interval_minutes: "180",
 };
@@ -214,6 +225,8 @@ const columnHelper = createColumnHelper<FeedTableRow>();
 
 type AnalysisOptions = {
   analysis_type: AnalysisType;
+  analysis_subject: string;
+  analysis_context?: string | null;
   track_days?: number;
   interval_minutes?: number;
 };
@@ -256,6 +269,8 @@ function toFormState(item?: NewsItem | null): NewsFormState {
     risk_level: item.sentiment?.risk_level ?? "",
     total_comments: String(item.sentiment?.total_comments ?? 0),
     analysis_type: item.analysis_type ?? "quick",
+    analysis_subject: item.analysis_subject ?? DEFAULT_ANALYSIS_SUBJECT,
+    analysis_context: item.analysis_context ?? DEFAULT_ANALYSIS_CONTEXT,
     track_days: String(item.track_days ?? 3),
     interval_minutes: String(item.interval_minutes ?? 180),
   };
@@ -1861,6 +1876,8 @@ export default function NewsWorkspace() {
               link: validEntries[0].url,
               comment_count: validEntries[0].commentCount,
               analysis_type: form.analysis_type,
+              analysis_subject: form.analysis_subject.trim(),
+              analysis_context: form.analysis_context.trim() || null,
               ...(form.analysis_type === "comprehensive"
                 ? {
                     track_days: Number(form.track_days),
@@ -1875,6 +1892,8 @@ export default function NewsWorkspace() {
                 comment_count: e.commentCount,
               })),
               analysis_type: form.analysis_type,
+              analysis_subject: form.analysis_subject.trim(),
+              analysis_context: form.analysis_context.trim() || null,
               ...(form.analysis_type === "comprehensive"
                 ? {
                     track_days: Number(form.track_days),
@@ -1892,6 +1911,8 @@ export default function NewsWorkspace() {
       title: form.title.trim(),
       link: form.link.trim(),
       source: form.source.trim() || null,
+      analysis_subject: form.analysis_subject.trim(),
+      analysis_context: form.analysis_context.trim() || null,
       summary: form.summary.trim(),
       reco_action: form.reco_action.trim(),
       main_themes: parseThemes(form.main_themes),
@@ -2476,6 +2497,16 @@ export default function NewsWorkspace() {
                     </div>
                   )}
                 </div>
+                <AnalysisFocusFields
+                  subject={form.analysis_subject}
+                  context={form.analysis_context}
+                  onSubjectChange={(analysis_subject) =>
+                    setForm((current) => ({ ...current, analysis_subject }))
+                  }
+                  onContextChange={(analysis_context) =>
+                    setForm((current) => ({ ...current, analysis_context }))
+                  }
+                />
                 <div className="space-y-3">
                   <Label>Add links (Optional comment limit)</Label>
                   <p className="text-sm text-muted-foreground">
@@ -2603,6 +2634,18 @@ export default function NewsWorkspace() {
               </div>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
+                <div className="md:col-span-2">
+                  <AnalysisFocusFields
+                    subject={form.analysis_subject}
+                    context={form.analysis_context}
+                    onSubjectChange={(analysis_subject) =>
+                      setForm((current) => ({ ...current, analysis_subject }))
+                    }
+                    onContextChange={(analysis_context) =>
+                      setForm((current) => ({ ...current, analysis_context }))
+                    }
+                  />
+                </div>
                 <div className="space-y-2 md:col-span-2">
                   <Label htmlFor="title">Title</Label>
                   <Textarea

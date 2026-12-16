@@ -77,6 +77,8 @@ export interface NewsItem {
   updated_at: string;
   status: "scraping" | "done" | "failed";
   analysis_type: AnalysisType;
+  analysis_subject: string;
+  analysis_context?: string | null;
   track_days?: number | null;
   interval_minutes?: number | null;
   monitoring_status?: "active" | "stopped" | null;
@@ -115,6 +117,8 @@ export interface AnalysisBatch {
   name: string;
   status: "scraping" | "done" | "failed";
   analysis_type: AnalysisType;
+  analysis_subject: string;
+  analysis_context?: string | null;
   track_days?: number | null;
   interval_minutes?: number | null;
   total_count: number;
