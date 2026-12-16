@@ -1069,6 +1069,7 @@ export default function NewsWorkspace() {
   const [sentimentTarget, setSentimentTarget] = useState<NewsItem | null>(null);
   const [exportTarget, setExportTarget] = useState<NewsItem | null>(null);
   const [exportingFormat, setExportingFormat] = useState<"xlsx" | "csv" | null>(null);
+  const [bulkExportingFormat, setBulkExportingFormat] = useState<"xlsx" | "csv" | null>(null);
   const [form, setForm] = useState<NewsFormState>(emptyFormState);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [expandedBatchIds, setExpandedBatchIds] = useState<Set<number>>(() => new Set());
@@ -1401,6 +1402,43 @@ export default function NewsWorkspace() {
       }
     },
     [],
+  );
+
+  const downloadBulkExport = useCallback(
+    async (format: "xlsx" | "csv") => {
+      const ids = Array.from(selectedNewsIds);
+      if (ids.length === 0) return;
+      setBulkExportingFormat(format);
+
+      try {
+        const blob = await insightFetch<Blob>(
+          "/news/bulk-export",
+          "POST",
+          { ids, format },
+          { responseType: "blob" },
+        );
+        const objectUrl = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        const exportDate = new Intl.DateTimeFormat("en-CA", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          timeZone: "Asia/Manila",
+        }).format(new Date());
+        anchor.href = objectUrl;
+        anchor.download = `insight-selected-${ids.length}-stories-${exportDate}.${format}`;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        URL.revokeObjectURL(objectUrl);
+        toast.success(`${ids.length} selected ${ids.length === 1 ? "story" : "stories"} exported`);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Failed to export selected stories");
+      } finally {
+        setBulkExportingFormat(null);
+      }
+    },
+    [selectedNewsIds],
   );
 
   const openEditorFromDetails = useCallback(
@@ -2052,22 +2090,48 @@ export default function NewsWorkspace() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {selectedNewsIds.size > 0 && (
-              <Button
-                variant="destructive"
-                disabled={bulkDeleteMutation.isPending}
-                onClick={() => {
-                  if (window.confirm(`Delete ${selectedNewsIds.size} selected ${selectedNewsIds.size === 1 ? "story" : "stories"}?`)) {
-                    bulkDeleteMutation.mutate(Array.from(selectedNewsIds));
-                  }
-                }}
-              >
-                {bulkDeleteMutation.isPending ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <Trash2 className="size-4" />
-                )}
-                Delete selected ({selectedNewsIds.size})
-              </Button>
+              <>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    disabled={bulkExportingFormat !== null}
+                    render={<Button variant="outline" />}
+                  >
+                    {bulkExportingFormat ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Download className="size-4" />
+                    )}
+                    Export selected ({selectedNewsIds.size})
+                    <ChevronDown className="size-3.5" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-56">
+                    <DropdownMenuItem onClick={() => void downloadBulkExport("xlsx")}>
+                      <FileSpreadsheet className="text-emerald-600" />
+                      Excel workbook (.xlsx)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void downloadBulkExport("csv")}>
+                      <FileText className="text-sky-600" />
+                      Story results (.csv)
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button
+                  variant="destructive"
+                  disabled={bulkDeleteMutation.isPending}
+                  onClick={() => {
+                    if (window.confirm(`Delete ${selectedNewsIds.size} selected ${selectedNewsIds.size === 1 ? "story" : "stories"}?`)) {
+                      bulkDeleteMutation.mutate(Array.from(selectedNewsIds));
+                    }
+                  }}
+                >
+                  {bulkDeleteMutation.isPending ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="size-4" />
+                  )}
+                  Delete selected ({selectedNewsIds.size})
+                </Button>
+              </>
             )}
             <Button onClick={openCreateDialog}>
               <Plus className="size-4" />
