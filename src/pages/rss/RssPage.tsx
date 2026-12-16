@@ -23,6 +23,7 @@ import {
   DEFAULT_ANALYSIS_SUBJECT,
 } from "@/components/insight/analysisFocusTemplates";
 import RssFeedFormDialog from "../../components/rss/RssFeedFormDialog";
+import RssFeedBuilder from "../../components/rss/builder/RssFeedBuilder";
 import { useAuthStore } from "../../stores/useAuthStore";
 import {
   useRssEngineStatus,
@@ -76,7 +77,8 @@ export default function RssPage() {
 
   // The selected feed lives in the URL (?feed=12) so a view can be shared or reloaded.
   const [params, setParams] = useSearchParams();
-  const view = params.get("view") === "analysis" ? "analysis" : "articles";
+  const rawView = params.get("view");
+  const view = rawView === "analysis" ? "analysis" : rawView === "builder" ? "builder" : "articles";
   const engineStatusQuery = useRssEngineStatus(view === "articles");
   const engineStatus = engineStatusQuery.data;
   const queryClient = useQueryClient();
@@ -247,10 +249,18 @@ export default function RssPage() {
           >
             Automatic Analysis
           </RssViewTab>
+          <RssViewTab
+            active={view === "builder"}
+            onClick={() => setParams({ view: "builder" }, { replace: true })}
+          >
+            Feed Builder
+          </RssViewTab>
         </nav>
       </header>
 
-      {view === "analysis" ? (
+      {view === "builder" ? (
+        <RssFeedBuilder isAdmin={isAdmin} />
+      ) : view === "analysis" ? (
         <AutomaticAnalysisPanel
           key={automation ? `${automation.id}:${automation.updated_at}` : "automation-loading"}
           feeds={feeds}
