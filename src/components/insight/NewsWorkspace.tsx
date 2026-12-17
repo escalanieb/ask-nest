@@ -192,6 +192,15 @@ const sentimentToneStyles: Record<SentimentTone, string> = {
 };
 
 type AnalysisStatus = "queued" | "scraping" | "analyzing" | "done" | "failed" | "stopped";
+type StatusFilter = "all" | "queued" | "scraping" | "analyzing" | "done";
+
+const statusFilterOptions: Array<{ value: StatusFilter; label: string }> = [
+  { value: "all", label: "All statuses" },
+  { value: "queued", label: "Queued" },
+  { value: "scraping", label: "Scraping" },
+  { value: "analyzing", label: "Analyzing" },
+  { value: "done", label: "Done" },
+];
 
 function getAnalysisStatus(
   value?: string | null,
@@ -1112,7 +1121,7 @@ export default function NewsWorkspace() {
   const [search, setSearch] = useState("");
   const [toneFilter, setToneFilter] = useState<"all" | SentimentTone>("all");
   const [analysisFilter, setAnalysisFilter] = useState<"all" | AnalysisType>("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | "done">("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const originFilter: "all" | "manual" | "rss" =
     requestedOrigin === "rss" || requestedOrigin === "manual" ? requestedOrigin : "all";
   const sourceFilter = requestedSource || "all";
@@ -2255,12 +2264,12 @@ export default function NewsWorkspace() {
       {/* ── Processing status filter ── */}
       <section className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium text-muted-foreground shrink-0">Status</span>
-        {(["all", "done"] as const).map((status) => (
+        {statusFilterOptions.map((option) => (
           <Button
-            key={status}
-            variant={statusFilter === status ? "default" : "outline"}
+            key={option.value}
+            variant={statusFilter === option.value ? "default" : "outline"}
             onClick={() => {
-              setStatusFilter(status);
+              setStatusFilter(option.value);
               setSelectedNewsIds(new Set());
               setPagination((current) =>
                 current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
@@ -2268,7 +2277,7 @@ export default function NewsWorkspace() {
             }}
             className="rounded-full px-4"
           >
-            {status === "all" ? "All statuses" : "Done only"}
+            {option.label}
           </Button>
         ))}
       </section>
