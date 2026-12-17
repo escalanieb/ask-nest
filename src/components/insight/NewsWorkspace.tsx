@@ -108,6 +108,12 @@ import {
 } from "@/components/ui/table";
 
 type EditorMode = "create" | "edit";
+
+type RssSourceStat = {
+  source: string;
+  total_count: number;
+  done_count: number;
+};
 type SentimentTone = "positive" | "neutral" | "negative" | "mixed";
 
 interface LinkEntry {
@@ -1108,6 +1114,9 @@ export default function NewsWorkspace() {
   const [selectionReport, setSelectionReport] = useState<BatchSummaryReport | null>(null);
   const [selectionReportIds, setSelectionReportIds] = useState<number[]>([]);
   const [selectionReportOpen, setSelectionReportOpen] = useState(false);
+  const [sourceReport, setSourceReport] = useState<BatchSummaryReport | null>(null);
+  const [sourceReportSource, setSourceReportSource] = useState<string | null>(null);
+  const [sourceReportOpen, setSourceReportOpen] = useState(false);
   const [exportTarget, setExportTarget] = useState<NewsItem | null>(null);
   const [exportingFormat, setExportingFormat] = useState<"xlsx" | "csv" | null>(null);
   const [bulkExportingFormat, setBulkExportingFormat] = useState<"xlsx" | "csv" | null>(null);
@@ -1174,6 +1183,13 @@ export default function NewsWorkspace() {
   const rssAutomationsQuery = useQuery({
     queryKey: ["rss-automations"],
     queryFn: rssAutomationApi.list,
+    retry: false,
+  });
+
+  const rssSourceStatsQuery = useQuery({
+    queryKey: ["insight-rss-source-stats"],
+    queryFn: () => insightFetch<{ data: RssSourceStat[] }>("/news/rss-source-stats"),
+    refetchInterval: 60 * 1000,
     retry: false,
   });
 
@@ -1343,6 +1359,19 @@ export default function NewsWorkspace() {
       toast.error(error.message || "Failed to generate selected report"),
   });
 
+  const generateSourceReportMutation = useMutation({
+    mutationFn: async (source: string) =>
+      insightFetch<{ data: BatchSummaryReport }>("/news/rss-source-report", "POST", { source }),
+    onSuccess: ({ data }, source) => {
+      setSourceReport(data);
+      setSourceReportSource(source);
+      setSourceReportOpen(true);
+      toast.success(`${source} report generated`);
+    },
+    onError: (error: InsightApiError) =>
+      toast.error(error.message || "Failed to generate RSS feed report"),
+  });
+
   const openBatchReportPdf = useCallback(async (batch: AnalysisBatch, download = false) => {
     try {
       const blob = await insightFetch<Blob>(
@@ -1385,6 +1414,26 @@ export default function NewsWorkspace() {
       toast.error(error instanceof Error ? error.message : "Failed to download selected report");
     }
   }, [selectionReportIds]);
+
+  const downloadSourceReportPdf = useCallback(async () => {
+    if (!sourceReportSource) return;
+    try {
+      const blob = await insightFetch<Blob>(
+        "/news/rss-source-report.pdf",
+        "POST",
+        { source: sourceReportSource },
+        { responseType: "blob" },
+      );
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${sourceReportSource.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-completed-stories.pdf`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to download RSS feed report");
+    }
+  }, [sourceReportSource]);
 
   const allStories = useMemo(
     () =>
@@ -1429,9 +1478,17 @@ export default function NewsWorkspace() {
   }, [allStories]);
 
   const rssSourceOptions = useMemo(() => {
-    const sources = rssAutomationsQuery.data?.data.map((automation) => automation.source) ?? [];
+    const sources = [
+      ...(rssAutomationsQuery.data?.data.map((automation) => automation.source) ?? []),
+      ...(rssSourceStatsQuery.data?.data.map((stat) => stat.source) ?? []),
+    ];
     return Array.from(new Set(sources)).sort();
-  }, [rssAutomationsQuery.data]);
+  }, [rssAutomationsQuery.data, rssSourceStatsQuery.data]);
+
+  const rssSourceStats = useMemo(
+    () => new Map((rssSourceStatsQuery.data?.data ?? []).map((stat) => [stat.source, stat])),
+    [rssSourceStatsQuery.data],
+  );
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
@@ -2191,25 +2248,54 @@ export default function NewsWorkspace() {
 
       {/* ── RSS feed filters ── */}
       {originFilter === "rss" && rssSourceOptions.length > 0 && (
-        <section className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-muted-foreground shrink-0">RSS feed</span>
-          <Button
-            variant={sourceFilter === "all" ? "default" : "outline"}
-            onClick={() => setFeedFilters("rss", "all")}
-            className="rounded-full px-4"
-          >
-            All RSS feeds
-          </Button>
-          {rssSourceOptions.map((src) => (
+        <section className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium text-muted-foreground shrink-0">RSS feed</span>
             <Button
-              key={src}
-              variant={sourceFilter === src ? "default" : "outline"}
-              onClick={() => setFeedFilters("rss", src)}
+              variant={sourceFilter === "all" ? "default" : "outline"}
+              onClick={() => setFeedFilters("rss", "all")}
               className="rounded-full px-4"
             >
-              {src}
+              All RSS feeds
             </Button>
-          ))}
+            {rssSourceOptions.map((src) => (
+              <Button
+                key={src}
+                variant={sourceFilter === src ? "default" : "outline"}
+                onClick={() => setFeedFilters("rss", src)}
+                className="rounded-full px-4"
+              >
+                {src}
+                <Badge variant="secondary" className="ml-1.5 rounded-full tabular-nums">
+                  {rssSourceStats.get(src)?.done_count ?? 0} done
+                </Badge>
+              </Button>
+            ))}
+          </div>
+          {sourceFilter !== "all" && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+              <p className="text-xs text-muted-foreground">
+                {rssSourceStats.get(sourceFilter)?.done_count ?? 0} of{" "}
+                {rssSourceStats.get(sourceFilter)?.total_count ?? 0} stories are complete.
+              </p>
+              <Button
+                size="sm"
+                disabled={
+                  (rssSourceStats.get(sourceFilter)?.done_count ?? 0) === 0 ||
+                  generateSourceReportMutation.isPending
+                }
+                onClick={() => generateSourceReportMutation.mutate(sourceFilter)}
+                className="rounded-full"
+              >
+                {generateSourceReportMutation.isPending ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Sparkles className="size-4" />
+                )}
+                Report {rssSourceStats.get(sourceFilter)?.done_count ?? 0} done
+              </Button>
+            </div>
+          )}
         </section>
       )}
 
@@ -3050,6 +3136,19 @@ export default function NewsWorkspace() {
           if (!open) setSelectionReport(null);
         }}
         onDownload={() => void downloadSelectionReportPdf()}
+      />
+
+      <BatchReportDialog
+        batch={null}
+        report={sourceReport}
+        loading={generateSourceReportMutation.isPending}
+        open={sourceReportOpen}
+        title={`${sourceReportSource ?? "RSS feed"} completed stories report`}
+        onOpenChange={(open) => {
+          setSourceReportOpen(open);
+          if (!open) setSourceReport(null);
+        }}
+        onDownload={() => void downloadSourceReportPdf()}
       />
 
       {/* ── Details Dialog ── */}
