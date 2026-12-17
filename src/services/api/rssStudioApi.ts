@@ -132,6 +132,13 @@ export interface StudioBundleComparisonReport {
   ai: { available: boolean; summary: string; insights: string[]; classified_posts: number };
 }
 
+export interface StudioBundleComparisonJob {
+  id: string;
+  status: "queued" | "processing" | "completed" | "failed";
+  report?: StudioBundleComparisonReport | null;
+  error?: string | null;
+}
+
 export interface CreateStudioSourceInput {
   name: string;
   url: string;
@@ -169,16 +176,21 @@ export const rssStudioApi = {
   getBundlePreview: (slug: string): Promise<StudioBundlePreview> =>
     apiFetch<StudioBundlePreview>(`/rss/studio/bundles/${encodeURIComponent(slug)}/preview`),
 
-  generateComparisonReport: (input: {
+  startComparisonReport: (input: {
     focus: string;
     days: number;
     bundle_slugs?: string[];
-  }): Promise<StudioBundleComparisonReport> =>
-    apiFetch<StudioBundleComparisonReport>("/rss/studio/reports/comparison", {
+  }): Promise<StudioBundleComparisonJob> =>
+    apiFetch<StudioBundleComparisonJob>("/rss/studio/reports/comparison", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
     }),
+
+  getComparisonReport: (reportId: string): Promise<StudioBundleComparisonJob> =>
+    apiFetch<StudioBundleComparisonJob>(
+      `/rss/studio/reports/comparison/${encodeURIComponent(reportId)}`,
+    ),
 
   createSource: (input: CreateStudioSourceInput): Promise<StudioSource> =>
     apiFetch<StudioSource>("/rss/studio/sources", {

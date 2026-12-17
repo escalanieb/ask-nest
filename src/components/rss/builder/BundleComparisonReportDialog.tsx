@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, Brain, FileDown, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,15 +34,25 @@ export default function BundleComparisonReportDialog({
   const [days, setDays] = useState(30);
   const [report, setReport] = useState<StudioBundleComparisonReport | null>(null);
   const [loading, setLoading] = useState(false);
+  const [generationStatus, setGenerationStatus] = useState<"queued" | "processing">("queued");
   const [error, setError] = useState("");
   const [selectedBundleSlugs, setSelectedBundleSlugs] = useState<string[]>([]);
+  const generationRef = useRef(0);
 
   useEffect(() => {
-    if (!open) return;
-    setError("");
-    setReport(null);
-    if (!bundle) setSelectedBundleSlugs([]);
+    generationRef.current += 1;
   }, [bundle?.slug, open]);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      generationRef.current += 1;
+      setLoading(false);
+      setError("");
+      setReport(null);
+      if (!bundle) setSelectedBundleSlugs([]);
+    }
+    onOpenChange(nextOpen);
+  };
 
   const comparisonReady = bundle !== undefined || selectedBundleSlugs.length >= 2;
 
@@ -53,20 +63,39 @@ export default function BundleComparisonReportDialog({
 
   const generate = async () => {
     if (!focus.trim()) return;
+    const generation = ++generationRef.current;
     setLoading(true);
+    setGenerationStatus("queued");
     setError("");
+    setReport(null);
     try {
-      setReport(
-        await rssStudioApi.generateComparisonReport({
-          focus: focus.trim(),
-          days,
-          bundle_slugs: bundle ? [bundle.slug] : selectedBundleSlugs,
-        }),
-      );
+      const job = await rssStudioApi.startComparisonReport({
+        focus: focus.trim(),
+        days,
+        bundle_slugs: bundle ? [bundle.slug] : selectedBundleSlugs,
+      });
+
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        if (generationRef.current !== generation) return;
+        if (attempt > 0) await new Promise((resolve) => window.setTimeout(resolve, 5000));
+        if (generationRef.current !== generation) return;
+
+        const status = await rssStudioApi.getComparisonReport(job.id);
+        if (status.status === "completed" && status.report) {
+          setReport(status.report);
+          return;
+        }
+        if (status.status === "failed") {
+          throw new Error(status.error || "The report could not be generated. Please try again.");
+        }
+        setGenerationStatus(status.status === "processing" ? "processing" : "queued");
+      }
+
+      throw new Error("The report is taking longer than expected. Please try again shortly.");
     } catch (err) {
-      setError(rssErrorMessage(err));
+      if (generationRef.current === generation) setError(rssErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (generationRef.current === generation) setLoading(false);
     }
   };
 
@@ -79,7 +108,7 @@ export default function BundleComparisonReportDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="bundle-report-dialog w-[calc(100vw-2rem)] max-w-none overflow-x-hidden sm:max-w-[min(72rem,calc(100vw-3rem))] print:max-h-none print:max-w-none print:overflow-visible">
         <DialogHeader className="print:hidden">
           <DialogTitle className="flex items-center gap-2">
@@ -190,6 +219,20 @@ export default function BundleComparisonReportDialog({
           <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
             {error}
           </p>
+        )}
+
+        {loading && (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-200 py-16 text-center">
+            <Loader2 className="size-6 animate-spin text-emerald-500" />
+            <div>
+              <p className="text-sm font-medium text-slate-700">
+                {generationStatus === "queued" ? "Report queued" : "Analyzing bundle posts"}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                You can keep this window open while the report is generated in the background.
+              </p>
+            </div>
+          </div>
         )}
 
         {!report && !loading && (
