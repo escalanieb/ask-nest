@@ -191,9 +191,13 @@ const sentimentToneStyles: Record<SentimentTone, string> = {
   mixed: "bg-amber-500/12 text-amber-700 ring-amber-500/20",
 };
 
-type AnalysisStatus = "queued" | "scraping" | "analyzing" | "done" | "failed";
+type AnalysisStatus = "queued" | "scraping" | "analyzing" | "done" | "failed" | "stopped";
 
-function getAnalysisStatus(value?: string | null): AnalysisStatus {
+function getAnalysisStatus(
+  value?: string | null,
+  monitoringStatus?: string | null,
+): AnalysisStatus {
+  if (monitoringStatus === "stopped") return "stopped";
   if (value === "failed") return "failed";
   if (value === "queued") return "queued";
   if (value === "analyzing") return "analyzing";
@@ -202,6 +206,15 @@ function getAnalysisStatus(value?: string | null): AnalysisStatus {
 }
 
 function StatusBadge({ status }: { status: AnalysisStatus }) {
+  if (status === "stopped") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 ring-1 ring-amber-500/20">
+        <Square className="size-3.5 fill-current" />
+        Stopped
+      </span>
+    );
+  }
+
   if (status === "failed") {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-700 ring-1 ring-rose-500/20">
@@ -1290,6 +1303,39 @@ export default function NewsWorkspace() {
     },
   });
 
+  const bulkStopMonitoringMutation = useMutation({
+    mutationFn: async (ids: number[]) => {
+      const result = {
+        stopped_count: 0,
+        failed: [] as Array<{ id: number; message: string }>,
+      };
+
+      for (let index = 0; index < ids.length; index += 100) {
+        const response = await insightFetch<{
+          stopped_count: number;
+          failed: Array<{ id: number; message: string }>;
+        }>("/news/bulk-stop-monitoring", "POST", { ids: ids.slice(index, index + 100) });
+        result.stopped_count += response.stopped_count;
+        result.failed.push(...response.failed);
+      }
+
+      return result;
+    },
+    onSuccess: async ({ stopped_count: stoppedCount, failed }) => {
+      setSelectedNewsIds(new Set());
+      if (failed.length > 0) {
+        toast.warning(`${stoppedCount} stopped; ${failed.length} could not be stopped.`);
+      } else {
+        toast.success(`${stoppedCount} ${stoppedCount === 1 ? "story" : "stories"} stopped.`);
+      }
+      await queryClient.invalidateQueries({ queryKey: ["insight-news"] });
+      await queryClient.invalidateQueries({ queryKey: ["insight-rss-source-stats"] });
+    },
+    onError: (error: InsightApiError) => {
+      toast.error(error.message || "Failed to stop selected stories");
+    },
+  });
+
   const stopMonitoringMutation = useMutation({
     mutationFn: async (id: number) =>
       insightFetch<{ data: NewsItem; message: string }>(`/news/${id}/stop-monitoring`, "POST"),
@@ -1765,8 +1811,15 @@ export default function NewsWorkspace() {
           const batch = info.row.original.batch;
           return (
             <div className="space-y-1.5">
-              <StatusBadge status={getAnalysisStatus(info.getValue())} />
-              {!batch && info.row.original.status === "queued" ? (
+              <StatusBadge
+                status={getAnalysisStatus(
+                  info.getValue(),
+                  batch ? null : info.row.original.monitoring_status,
+                )}
+              />
+              {!batch &&
+              info.row.original.status === "queued" &&
+              info.row.original.monitoring_status !== "stopped" ? (
                 <p className="max-w-44 text-[11px] leading-4 text-muted-foreground">
                   Waiting for worker
                   {info.row.original.queue_position
@@ -2335,6 +2388,29 @@ export default function NewsWorkspace() {
           <div className="flex flex-wrap items-center gap-2">
             {selectedNewsIds.size > 0 && (
               <>
+                {originFilter === "rss" && sourceFilter === "Impeachment RSS" && (
+                  <Button
+                    variant="outline"
+                    disabled={bulkStopMonitoringMutation.isPending}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Stop analysis and future monitoring for ${selectedNewsIds.size} selected ${selectedNewsIds.size === 1 ? "story" : "stories"}? Completed results will be kept.`,
+                        )
+                      ) {
+                        bulkStopMonitoringMutation.mutate(Array.from(selectedNewsIds));
+                      }
+                    }}
+                    className="border-amber-300 text-amber-700 hover:bg-amber-50 hover:text-amber-800"
+                  >
+                    {bulkStopMonitoringMutation.isPending ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Square className="size-4 fill-current" />
+                    )}
+                    Stop selected ({selectedNewsIds.size})
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   disabled={generateSelectionReportMutation.isPending}
@@ -2523,7 +2599,12 @@ export default function NewsWorkspace() {
                                         <span className="text-xs font-semibold text-muted-foreground">
                                           Link {index + 1}
                                         </span>
-                                        <StatusBadge status={getAnalysisStatus(story.status)} />
+                                        <StatusBadge
+                                          status={getAnalysisStatus(
+                                            story.status,
+                                            story.monitoring_status,
+                                          )}
+                                        />
                                       </div>
                                       <p className="mt-1 truncate text-sm font-medium text-foreground">
                                         {story.title || story.link}
