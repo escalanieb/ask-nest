@@ -31,6 +31,7 @@ import {
   useRssFeeds,
   useRssItems,
 } from "../../hooks/useRssFeeds";
+import { useRssStudioState } from "../../hooks/useRssStudio";
 import { isSafeHref } from "../../lib/appRegistry";
 import {
   filterItems,
@@ -43,6 +44,7 @@ import {
   type ReaderItem,
 } from "../../lib/rssReader";
 import type { RssFeed, RssFetchResult } from "../../services/api/rssFeedApi";
+import type { StudioBundle, StudioSource } from "../../services/api/rssStudioApi";
 import { ensureInsightToken, getInsightToken } from "../../services/insightApi";
 import {
   rssAutomationApi,
@@ -53,6 +55,12 @@ import {
 } from "../../services/rssAutomationApi";
 
 const PAGE_SIZE = 30;
+
+interface AutomationFeedCandidate {
+  key: string;
+  name: string;
+  url: string;
+}
 
 function TrackingRemaining({ endsAt }: { endsAt?: string | null }) {
   const [now, setNow] = useState(() => Date.now());
@@ -89,6 +97,7 @@ export default function RssPage() {
     retry: false,
   });
   const insightSignedIn = Boolean(getInsightToken() || insightSessionQuery.data);
+  const studioStateQuery = useRssStudioState(view === "analysis");
   const automationQuery = useQuery({
     queryKey: ["rss-automations"],
     queryFn: rssAutomationApi.list,
@@ -264,6 +273,8 @@ export default function RssPage() {
         <AutomaticAnalysisPanel
           key={automation ? `${automation.id}:${automation.updated_at}` : "automation-loading"}
           feeds={feeds}
+          studioSources={studioStateQuery.data?.sources ?? []}
+          studioBundles={studioStateQuery.data?.bundles ?? []}
           automations={automations}
           automation={automation}
           signedIn={insightSignedIn}
@@ -274,10 +285,10 @@ export default function RssPage() {
               .find((error) => error instanceof Error)?.message ?? ""
           }
           onSelect={(id) => setParams({ view: "analysis", automation: String(id) }, { replace: true })}
-          onCreate={(feed) => createAutomation.mutate({
-            name: `${feed.name} analysis`,
-            feed_url: feed.url,
-            source: feed.name,
+          onCreate={(candidate) => createAutomation.mutate({
+            name: `${candidate.name} analysis`,
+            feed_url: candidate.url,
+            source: candidate.name,
           })}
           onRemove={(id) => removeAutomation.mutate(id)}
           onSave={(input) => saveAutomation.mutate(input)}
@@ -537,6 +548,8 @@ function RssViewTab({ active, onClick, children }: {
 
 function AutomaticAnalysisPanel({
   feeds,
+  studioSources,
+  studioBundles,
   automations,
   automation,
   signedIn,
@@ -549,6 +562,8 @@ function AutomaticAnalysisPanel({
   onSave,
 }: {
   feeds: RssFeed[];
+  studioSources: StudioSource[];
+  studioBundles: StudioBundle[];
   automations: RssAutomation[];
   automation: RssAutomation | null;
   signedIn: boolean;
@@ -556,13 +571,50 @@ function AutomaticAnalysisPanel({
   saving: boolean;
   saveError: string;
   onSelect: (id: number) => void;
-  onCreate: (feed: RssFeed) => void;
+  onCreate: (candidate: AutomationFeedCandidate) => void;
   onRemove: (id: number) => void;
   onSave: (input: RssAutomationInput) => void;
 }) {
-  const availableFeeds = feeds.filter(
-    (candidate) => !automations.some((item) => item.feed_url === candidate.url),
-  );
+  const automatedUrls = new Set(automations.map((item) => item.feed_url));
+  const candidateUrls = new Set<string>();
+  const candidateGroups = [
+    {
+      label: "RSS Feeds",
+      candidates: feeds.map((feed): AutomationFeedCandidate => ({
+        key: `feed:${feed.id}`,
+        name: feed.name,
+        url: feed.url,
+      })),
+    },
+    {
+      label: "Feed Builder bundles",
+      candidates: studioBundles
+        .filter((bundle) => bundle.enabled && bundle.xml_url)
+        .map((bundle): AutomationFeedCandidate => ({
+          key: `bundle:${bundle.slug}`,
+          name: bundle.name,
+          url: bundle.xml_url,
+        })),
+    },
+    {
+      label: "Feed Builder feeds",
+      candidates: studioSources
+        .filter((source) => source.enabled && source.xml_url)
+        .map((source): AutomationFeedCandidate => ({
+          key: `source:${source.id}`,
+          name: source.name,
+          url: source.xml_url,
+        })),
+    },
+  ].map((group) => ({
+    ...group,
+    candidates: group.candidates.filter((candidate) => {
+      if (automatedUrls.has(candidate.url) || candidateUrls.has(candidate.url)) return false;
+      candidateUrls.add(candidate.url);
+      return true;
+    }),
+  }));
+  const availableFeeds = candidateGroups.flatMap((group) => group.candidates);
   const [addFeedId, setAddFeedId] = useState("");
   const [showAddFeed, setShowAddFeed] = useState(automations.length === 0);
   const [enabled, setEnabled] = useState(automation?.enabled ?? false);
@@ -654,8 +706,12 @@ function AutomaticAnalysisPanel({
                 className="h-11 w-full appearance-none rounded-xl border border-slate-300 bg-white px-3 pr-11 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
               >
                 <option value="">Select a feed</option>
-                {availableFeeds.map((candidate) => (
-                  <option key={candidate.id} value={candidate.id}>{candidate.name}</option>
+                {candidateGroups.map((group) => group.candidates.length > 0 && (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.candidates.map((candidate) => (
+                      <option key={candidate.key} value={candidate.key}>{candidate.name}</option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
               <ChevronDown className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
@@ -664,7 +720,7 @@ function AutomaticAnalysisPanel({
             <Button
               disabled={!addFeedId || saving}
               onClick={() => {
-                const selectedFeed = feeds.find((candidate) => candidate.id === Number(addFeedId));
+                const selectedFeed = availableFeeds.find((candidate) => candidate.key === addFeedId);
                 if (selectedFeed) onCreate(selectedFeed);
               }}
               className="sm:mb-0"
