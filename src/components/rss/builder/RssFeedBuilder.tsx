@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Layers, Plus, Radio, Rss, Settings, Star } from "lucide-react";
+import { BarChart3, Layers, Plus, Radio, Rss, Settings, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +16,7 @@ import { rssErrorMessage } from "../../../lib/rssReader";
 import { useRssStudioMutations, useRssStudioState } from "../../../hooks/useRssStudio";
 import type { StudioSettings, StudioSource } from "../../../services/api/rssStudioApi";
 import BundleDetailView from "./BundleDetailView";
+import BundleComparisonReportDialog from "./BundleComparisonReportDialog";
 import BundlesListView from "./BundlesListView";
 import FeedsTableView from "./FeedsTableView";
 import NewSourceModal from "./NewSourceModal";
@@ -38,6 +39,7 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
   const [newFeedOpen, setNewFeedOpen] = useState(false);
   const [previewSource, setPreviewSource] = useState<StudioSource | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [comparisonOpen, setComparisonOpen] = useState(false);
 
   const starredBundles = useMemo(
     () => bundles.filter((b) => b.starred).sort((a, b) => a.name.localeCompare(b.name)),
@@ -124,9 +126,7 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
               Starred
             </div>
             {starredBundles.length === 0 ? (
-              <p className="px-2.5 text-xs text-slate-400">
-                No starred bundles yet.
-              </p>
+              <p className="px-2.5 text-xs text-slate-400">No starred bundles yet.</p>
             ) : (
               <ul className="space-y-0.5">
                 {starredBundles.map((b) => (
@@ -153,6 +153,18 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
                 ))}
               </ul>
             )}
+            {starredBundles.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3 w-full justify-center"
+                onClick={() => setComparisonOpen(true)}
+              >
+                <BarChart3 className="mr-1.5 size-3.5" />
+                Compare starred
+              </Button>
+            )}
           </div>
         </div>
 
@@ -166,8 +178,8 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
                 }`}
               />
               <span className="truncate">
-                Poller: {state?.poller_status ?? "ok"} · {sources.length} feeds ·{" "}
-                {bundles.length} bundles
+                Poller: {state?.poller_status ?? "ok"} · {sources.length} feeds · {bundles.length}{" "}
+                bundles
               </span>
             </span>
             {isAdmin && state?.settings && (
@@ -218,15 +230,15 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
         )}
       </section>
 
-      {isAdmin && (
-        <NewSourceModal open={newFeedOpen} onOpenChange={setNewFeedOpen} />
-      )}
+      {isAdmin && <NewSourceModal open={newFeedOpen} onOpenChange={setNewFeedOpen} />}
 
       <SourcePreviewDialog
         source={previewSource}
         isAdmin={isAdmin}
         onOpenChange={(open) => !open && setPreviewSource(null)}
       />
+
+      <BundleComparisonReportDialog open={comparisonOpen} onOpenChange={setComparisonOpen} />
 
       {isAdmin && state?.settings && (
         <PollerSettingsDialog
@@ -257,9 +269,7 @@ function SidebarNavButton({
       type="button"
       onClick={onClick}
       className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
-        active
-          ? "bg-slate-900 text-white"
-          : "text-slate-700 hover:bg-slate-100"
+        active ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"
       }`}
     >
       {icon}

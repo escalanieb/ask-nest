@@ -95,6 +95,31 @@ export interface StudioBundlePreview {
   items: StudioPreviewItem[];
 }
 
+export interface StudioBundleComparisonReport {
+  generated_at: string;
+  focus: string;
+  period: { days: number; from: string; to: string };
+  totals: { posts: number; sources: number; bundles: number };
+  bundles: Array<{ slug: string; name: string; post_count: number; source_count: number }>;
+  sources: Array<{
+    id: string;
+    name: string;
+    total_posts: number;
+    positive: number;
+    negative: number;
+    neutral: number;
+    dominant_tone: "positive" | "negative" | "neutral" | "mixed";
+  }>;
+  timeline: Array<{
+    date: string;
+    total: number;
+    positive: number;
+    negative: number;
+    neutral: number;
+  }>;
+  ai: { available: boolean; summary: string; insights: string[]; classified_posts: number };
+}
+
 export interface CreateStudioSourceInput {
   name: string;
   url: string;
@@ -132,6 +157,16 @@ export const rssStudioApi = {
   getBundlePreview: (slug: string): Promise<StudioBundlePreview> =>
     apiFetch<StudioBundlePreview>(`/rss/studio/bundles/${encodeURIComponent(slug)}/preview`),
 
+  generateComparisonReport: (input: {
+    focus: string;
+    days: number;
+  }): Promise<StudioBundleComparisonReport> =>
+    apiFetch<StudioBundleComparisonReport>("/rss/studio/reports/comparison", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+
   createSource: (input: CreateStudioSourceInput): Promise<StudioSource> =>
     apiFetch<StudioSource>("/rss/studio/sources", {
       method: "POST",
@@ -168,7 +203,10 @@ export const rssStudioApi = {
       method: "DELETE",
     }),
 
-  refresh: (input: { source_id?: string; bundle_slug?: string }): Promise<{
+  refresh: (input: {
+    source_id?: string;
+    bundle_slug?: string;
+  }): Promise<{
     status: string;
     target_count: number;
     source_ids: string[];
