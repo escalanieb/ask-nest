@@ -13,15 +13,18 @@ import { Label } from "@/components/ui/label";
 import { rssErrorMessage } from "../../../lib/rssReader";
 import {
   rssStudioApi,
+  type StudioBundle,
   type StudioBundleComparisonReport,
 } from "../../../services/api/rssStudioApi";
 
 export default function BundleComparisonReportDialog({
   open,
   onOpenChange,
+  bundle,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  bundle?: Pick<StudioBundle, "slug" | "name">;
 }) {
   const [focus, setFocus] = useState("Alan Peter Cayetano");
   const [days, setDays] = useState(30);
@@ -39,7 +42,13 @@ export default function BundleComparisonReportDialog({
     setLoading(true);
     setError("");
     try {
-      setReport(await rssStudioApi.generateComparisonReport({ focus: focus.trim(), days }));
+      setReport(
+        await rssStudioApi.generateComparisonReport({
+          focus: focus.trim(),
+          days,
+          bundle_slugs: bundle ? [bundle.slug] : undefined,
+        }),
+      );
     } catch (err) {
       setError(rssErrorMessage(err));
     } finally {
@@ -52,11 +61,13 @@ export default function BundleComparisonReportDialog({
       <DialogContent className="w-[calc(100vw-2rem)] max-w-none overflow-x-hidden sm:max-w-[min(72rem,calc(100vw-3rem))] print:max-h-none print:max-w-none print:overflow-visible">
         <DialogHeader className="print:hidden">
           <DialogTitle className="flex items-center gap-2">
-            <BarChart3 className="size-5" /> Starred bundle comparison
+            <BarChart3 className="size-5" />{" "}
+            {bundle ? `${bundle.name} report` : "Starred bundle comparison"}
           </DialogTitle>
           <DialogDescription>
-            Compare posting activity and use AI to gauge each source’s tone toward the analysis
-            focus.
+            {bundle
+              ? `Analyze which sources in ${bundle.name} post positively, negatively, or neutrally about the focus.`
+              : "Compare posting activity and use AI to gauge each source’s tone toward the analysis focus."}
           </DialogDescription>
         </DialogHeader>
 
@@ -105,7 +116,9 @@ export default function BundleComparisonReportDialog({
 
         {!report && !loading && (
           <div className="rounded-2xl border border-dashed border-slate-200 py-16 text-center text-sm text-slate-400">
-            Generate a report to compare all currently starred bundles.
+            {bundle
+              ? `Generate a source and tone report for ${bundle.name}.`
+              : "Generate a report to compare all currently starred bundles."}
           </div>
         )}
 
@@ -117,7 +130,7 @@ export default function BundleComparisonReportDialog({
                   Media monitoring report
                 </p>
                 <h2 className="mt-1 text-2xl font-bold text-slate-950">
-                  Starred Bundle Comparison
+                  {bundle ? bundle.name : "Starred Bundle Comparison"}
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
                   Focus: {report.focus} · {report.period.from} to {report.period.to}

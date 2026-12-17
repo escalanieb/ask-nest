@@ -172,6 +172,7 @@ export const rssStudioApi = {
   generateComparisonReport: (input: {
     focus: string;
     days: number;
+    bundle_slugs?: string[];
   }): Promise<StudioBundleComparisonReport> =>
     apiFetch<StudioBundleComparisonReport>("/rss/studio/reports/comparison", {
       method: "POST",

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
+  BarChart3,
   BookmarkPlus,
   Check,
   Copy,
@@ -43,6 +44,7 @@ import {
   shortTimeAgo,
   SOURCE_KIND_LABELS,
 } from "./builderUtils";
+import BundleComparisonReportDialog from "./BundleComparisonReportDialog";
 
 type DetailTab = "overview" | "filters";
 
@@ -68,19 +70,14 @@ interface Props {
   onDeleted: () => void;
 }
 
-export default function BundleDetailView({
-  bundle,
-  sources,
-  isAdmin,
-  onBack,
-  onDeleted,
-}: Props) {
+export default function BundleDetailView({ bundle, sources, isAdmin, onBack, onDeleted }: Props) {
   const previewQuery = useStudioBundlePreview(bundle.slug);
   const { updateBundle, deleteBundle, refresh } = useRssStudioMutations();
   const feedsQuery = useRssFeeds();
   const { create: createReaderFeed } = useRssFeedMutations();
 
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
+  const [reportOpen, setReportOpen] = useState(false);
   const [name, setName] = useState(bundle.name);
   const [description, setDescription] = useState(bundle.description || "");
   const [sourceIds, setSourceIds] = useState<string[]>(bundle.source_ids);
@@ -120,8 +117,12 @@ export default function BundleDetailView({
     setCleanTitle(bundle.clean_title);
     setWhitelist(bundle.whitelist);
     setBlacklist(bundle.blacklist);
-    setWlFields(bundle.whitelist_fields?.length ? bundle.whitelist_fields : ["title", "description"]);
-    setBlFields(bundle.blacklist_fields?.length ? bundle.blacklist_fields : ["title", "description"]);
+    setWlFields(
+      bundle.whitelist_fields?.length ? bundle.whitelist_fields : ["title", "description"],
+    );
+    setBlFields(
+      bundle.blacklist_fields?.length ? bundle.blacklist_fields : ["title", "description"],
+    );
     setMaxAgeHours(bundle.max_age_hours ?? 168);
     setMaxItems(bundle.max_items ?? 50);
   }, [bundle]);
@@ -157,7 +158,15 @@ export default function BundleDetailView({
       Number(dedupDescs) +
       Number(cleanTitle);
     return globalCount + whitelist.length + blacklist.length;
-  }, [hideNoImage, hideNoDesc, dedupTitles, dedupDescs, cleanTitle, whitelist.length, blacklist.length]);
+  }, [
+    hideNoImage,
+    hideNoDesc,
+    dedupTitles,
+    dedupDescs,
+    cleanTitle,
+    whitelist.length,
+    blacklist.length,
+  ]);
 
   const isDirty = useMemo(() => {
     const arrEq = (a: string[], b: string[]) =>
@@ -213,7 +222,9 @@ export default function BundleDetailView({
       { slug: bundle.slug, data: { starred: !bundle.starred } },
       {
         onSuccess: (updated) =>
-          toast.success(updated.starred ? `Starred ${updated.name}.` : `Unstarred ${updated.name}.`),
+          toast.success(
+            updated.starred ? `Starred ${updated.name}.` : `Unstarred ${updated.name}.`,
+          ),
         onError: (err) => toast.error(rssErrorMessage(err)),
       },
     );
@@ -340,6 +351,10 @@ export default function BundleDetailView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" onClick={() => setReportOpen(true)}>
+              <BarChart3 className="mr-1.5 size-3.5" />
+              Generate report
+            </Button>
             <Button type="button" variant="outline" size="sm" onClick={copyXml}>
               {copied ? (
                 <Check className="mr-1.5 size-3.5 text-emerald-600" />
@@ -356,7 +371,9 @@ export default function BundleDetailView({
                 disabled={refresh.isPending}
                 onClick={handleRefresh}
               >
-                <RefreshCw className={`mr-1.5 size-3.5 ${refresh.isPending ? "animate-spin" : ""}`} />
+                <RefreshCw
+                  className={`mr-1.5 size-3.5 ${refresh.isPending ? "animate-spin" : ""}`}
+                />
                 Refresh
               </Button>
             )}
@@ -908,6 +925,12 @@ export default function BundleDetailView({
           </section>
         </div>
       )}
+
+      <BundleComparisonReportDialog
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        bundle={{ slug: bundle.slug, name: bundle.name }}
+      />
 
       {/* Delete Bundle Confirmation */}
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
