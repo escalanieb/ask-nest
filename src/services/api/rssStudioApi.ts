@@ -100,7 +100,19 @@ export interface StudioBundleComparisonReport {
   focus: string;
   period: { days: number; from: string; to: string };
   totals: { posts: number; sources: number; bundles: number };
-  bundles: Array<{ slug: string; name: string; post_count: number; source_count: number }>;
+  bundles: Array<{
+    slug: string;
+    name: string;
+    post_count: number;
+    source_count: number;
+    positive: number;
+    negative: number;
+    neutral: number;
+    dominant_tone: "positive" | "negative" | "neutral" | "mixed";
+    top_source: string | null;
+    top_source_posts: number;
+    summary: string;
+  }>;
   sources: Array<{
     id: string;
     name: string;

@@ -49,7 +49,7 @@ export default function BundleComparisonReportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] max-w-6xl overflow-y-auto print:max-h-none print:max-w-none print:overflow-visible">
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-none overflow-x-hidden sm:max-w-[min(72rem,calc(100vw-3rem))] print:max-h-none print:max-w-none print:overflow-visible">
         <DialogHeader className="print:hidden">
           <DialogTitle className="flex items-center gap-2">
             <BarChart3 className="size-5" /> Starred bundle comparison
@@ -60,8 +60,8 @@ export default function BundleComparisonReportDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[1fr_150px_auto] print:hidden">
-          <div>
+        <div className="grid min-w-0 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-[minmax(0,1fr)_180px] xl:grid-cols-[minmax(0,1fr)_180px_auto] print:hidden">
+          <div className="min-w-0">
             <Label htmlFor="report-focus">Analysis focus</Label>
             <Input
               id="report-focus"
@@ -69,7 +69,7 @@ export default function BundleComparisonReportDialog({
               onChange={(event) => setFocus(event.target.value)}
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <Label htmlFor="report-period">Period</Label>
             <select
               id="report-period"
@@ -84,7 +84,7 @@ export default function BundleComparisonReportDialog({
             </select>
           </div>
           <Button
-            className="self-end"
+            className="w-full self-end whitespace-nowrap md:col-span-2 xl:col-span-1 xl:w-auto"
             onClick={() => void generate()}
             disabled={loading || !focus.trim()}
           >
@@ -135,18 +135,15 @@ export default function BundleComparisonReportDialog({
             </div>
 
             <section>
-              <h3 className="mb-3 text-sm font-semibold text-slate-900">Bundle activity</h3>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <h3 className="mb-1 text-sm font-semibold text-slate-900">
+                Individual bundle analysis
+              </h3>
+              <p className="mb-3 text-xs text-slate-500">
+                Separate findings for Positive, Negative, and Neutral Media.
+              </p>
+              <div className="grid gap-4 lg:grid-cols-3">
                 {report.bundles.map((bundle) => (
-                  <div key={bundle.slug} className="rounded-2xl border border-slate-200 p-4">
-                    <p className="text-sm font-semibold text-slate-900">{bundle.name}</p>
-                    <p className="mt-2 text-3xl font-bold tabular-nums text-slate-950">
-                      {bundle.post_count}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      posts from {bundle.source_count} sources
-                    </p>
-                  </div>
+                  <BundleAnalysisCard key={bundle.slug} bundle={bundle} />
                 ))}
               </div>
             </section>
@@ -254,6 +251,67 @@ function Metric({ label, value }: { label: string; value: number }) {
       <p className="text-xs font-medium text-slate-500">{label}</p>
       <p className="mt-1 text-3xl font-bold tabular-nums text-slate-950">{value}</p>
     </div>
+  );
+}
+
+function BundleAnalysisCard({
+  bundle,
+}: {
+  bundle: StudioBundleComparisonReport["bundles"][number];
+}) {
+  const total = Math.max(1, bundle.post_count);
+  const toneStyles = {
+    positive: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    negative: "border-rose-200 bg-rose-50 text-rose-700",
+    neutral: "border-slate-200 bg-slate-100 text-slate-700",
+    mixed: "border-amber-200 bg-amber-50 text-amber-700",
+  } as const;
+
+  return (
+    <article className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h4 className="truncate text-sm font-semibold text-slate-900">{bundle.name}</h4>
+          <p className="mt-1 text-xs text-slate-500">
+            {bundle.post_count} posts · {bundle.source_count} sources
+          </p>
+        </div>
+        <span
+          className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-semibold capitalize ${toneStyles[bundle.dominant_tone]}`}
+        >
+          {bundle.dominant_tone}
+        </span>
+      </div>
+
+      <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-slate-100">
+        <span className="bg-emerald-500" style={{ width: `${(bundle.positive / total) * 100}%` }} />
+        <span className="bg-rose-500" style={{ width: `${(bundle.negative / total) * 100}%` }} />
+        <span className="bg-slate-400" style={{ width: `${(bundle.neutral / total) * 100}%` }} />
+      </div>
+      <div className="mt-2 grid grid-cols-3 gap-2 text-center text-[11px]">
+        <div className="rounded-lg bg-emerald-50 px-2 py-1.5 text-emerald-700">
+          <strong className="block text-sm">{bundle.positive}</strong>Positive
+        </div>
+        <div className="rounded-lg bg-rose-50 px-2 py-1.5 text-rose-700">
+          <strong className="block text-sm">{bundle.negative}</strong>Negative
+        </div>
+        <div className="rounded-lg bg-slate-100 px-2 py-1.5 text-slate-600">
+          <strong className="block text-sm">{bundle.neutral}</strong>Neutral
+        </div>
+      </div>
+
+      <div className="mt-4 flex-1 rounded-xl bg-slate-50 p-3">
+        <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+          AI analysis
+        </p>
+        <p className="mt-1.5 text-xs leading-5 text-slate-700">{bundle.summary}</p>
+      </div>
+
+      <p className="mt-3 truncate text-xs text-slate-500" title={bundle.top_source ?? undefined}>
+        Most active: <strong className="text-slate-700">{bundle.top_source ?? "No source"}</strong>
+        {bundle.top_source ? ` (${bundle.top_source_posts})` : ""}
+      </p>
+    </article>
   );
 }
 
