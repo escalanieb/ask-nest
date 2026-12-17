@@ -410,7 +410,9 @@ body,
     margin: 0 !important;
     padding: 0 !important;
     overflow: visible !important;
-    transform: none !important;
+    /* Tailwind 4 centers the dialog with `translate`. Do not add `transform: none` here:
+       the CSS minifier merges the two and drops this reset. */
+    translate: none !important;
     border-radius: 0 !important;
     background: #fff !important;
     box-shadow: none !important;
