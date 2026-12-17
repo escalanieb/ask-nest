@@ -238,7 +238,11 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
         onOpenChange={(open) => !open && setPreviewSource(null)}
       />
 
-      <BundleComparisonReportDialog open={comparisonOpen} onOpenChange={setComparisonOpen} />
+      <BundleComparisonReportDialog
+        open={comparisonOpen}
+        onOpenChange={setComparisonOpen}
+        bundles={starredBundles.map(({ slug, name }) => ({ slug, name }))}
+      />
 
       {isAdmin && state?.settings && (
         <PollerSettingsDialog

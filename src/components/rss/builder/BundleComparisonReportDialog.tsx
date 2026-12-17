@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Brain, FileDown, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,16 +21,28 @@ export default function BundleComparisonReportDialog({
   open,
   onOpenChange,
   bundle,
+  bundles = [],
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   bundle?: Pick<StudioBundle, "slug" | "name">;
+  bundles?: Pick<StudioBundle, "slug" | "name">[];
 }) {
   const [focus, setFocus] = useState("Alan Peter Cayetano");
   const [days, setDays] = useState(30);
   const [report, setReport] = useState<StudioBundleComparisonReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [selectedBundleSlugs, setSelectedBundleSlugs] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    setError("");
+    setReport(null);
+    if (!bundle) setSelectedBundleSlugs([]);
+  }, [bundle?.slug, open]);
+
+  const comparisonReady = bundle !== undefined || selectedBundleSlugs.length >= 2;
 
   const maxSourcePosts = useMemo(
     () => Math.max(1, ...(report?.sources.map((source) => source.total_posts) ?? [1])),
@@ -46,7 +58,7 @@ export default function BundleComparisonReportDialog({
         await rssStudioApi.generateComparisonReport({
           focus: focus.trim(),
           days,
-          bundle_slugs: bundle ? [bundle.slug] : undefined,
+          bundle_slugs: bundle ? [bundle.slug] : selectedBundleSlugs,
         }),
       );
     } catch (err) {
@@ -72,6 +84,62 @@ export default function BundleComparisonReportDialog({
         </DialogHeader>
 
         <div className="grid min-w-0 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-[minmax(0,1fr)_180px] xl:grid-cols-[minmax(0,1fr)_180px_auto] print:hidden">
+          {!bundle && (
+            <fieldset className="min-w-0 md:col-span-2 xl:col-span-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <legend className="text-sm font-medium text-slate-900">Bundles to compare</legend>
+                  <p className="text-xs text-slate-500">Select at least two starred bundles.</p>
+                </div>
+                <div className="flex items-center gap-2 text-xs">
+                  <button
+                    type="button"
+                    className="font-medium text-slate-600 hover:text-slate-950"
+                    onClick={() => setSelectedBundleSlugs(bundles.map((item) => item.slug))}
+                  >
+                    Select all
+                  </button>
+                  <span className="text-slate-300">|</span>
+                  <button
+                    type="button"
+                    className="font-medium text-slate-600 hover:text-slate-950"
+                    onClick={() => setSelectedBundleSlugs([])}
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {bundles.map((item) => {
+                  const checked = selectedBundleSlugs.includes(item.slug);
+                  return (
+                    <label
+                      key={item.slug}
+                      className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm transition ${
+                        checked
+                          ? "border-slate-900 bg-white text-slate-950 shadow-sm"
+                          : "border-slate-200 bg-white/60 text-slate-600 hover:border-slate-300"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(event) =>
+                          setSelectedBundleSlugs((current) =>
+                            event.target.checked
+                              ? [...current, item.slug]
+                              : current.filter((slug) => slug !== item.slug),
+                          )
+                        }
+                        className="size-4 accent-slate-900"
+                      />
+                      <span className="min-w-0 truncate font-medium">{item.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
           <div className="min-w-0">
             <Label htmlFor="report-focus">Analysis focus</Label>
             <Input
@@ -97,7 +165,7 @@ export default function BundleComparisonReportDialog({
           <Button
             className="w-full self-end whitespace-nowrap md:col-span-2 xl:col-span-1 xl:w-auto"
             onClick={() => void generate()}
-            disabled={loading || !focus.trim()}
+            disabled={loading || !focus.trim() || !comparisonReady}
           >
             {loading ? (
               <Loader2 className="mr-2 size-4 animate-spin" />
@@ -118,7 +186,9 @@ export default function BundleComparisonReportDialog({
           <div className="rounded-2xl border border-dashed border-slate-200 py-16 text-center text-sm text-slate-400">
             {bundle
               ? `Generate a source and tone report for ${bundle.name}.`
-              : "Generate a report to compare all currently starred bundles."}
+              : selectedBundleSlugs.length < 2
+                ? "Select at least two bundles to generate a comparison report."
+                : "Generate a report for the selected bundles."}
           </div>
         )}
 
@@ -144,7 +214,7 @@ export default function BundleComparisonReportDialog({
             <div className="grid gap-3 sm:grid-cols-3">
               <Metric label="Posts analyzed" value={report.totals.posts} />
               <Metric label="Media sources" value={report.totals.sources} />
-              <Metric label="Starred bundles" value={report.totals.bundles} />
+              <Metric label="Bundles compared" value={report.totals.bundles} />
             </div>
 
             <section>
@@ -152,7 +222,7 @@ export default function BundleComparisonReportDialog({
                 Individual bundle analysis
               </h3>
               <p className="mb-3 text-xs text-slate-500">
-                Separate findings for Positive, Negative, and Neutral Media.
+                Separate findings for every selected bundle.
               </p>
               <div className="grid gap-4 lg:grid-cols-3">
                 {report.bundles.map((bundle) => (
