@@ -180,8 +180,9 @@ export interface AnalysisBatch {
 
 export interface BatchSummaryReport {
   version?: number;
-  batch_id: number;
+  batch_id: number | null;
   batch_name: string;
+  selection_ids?: number[];
   generated_at: string;
   total_items: number;
   completed_items: number;

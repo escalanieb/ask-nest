@@ -1102,6 +1102,9 @@ export default function NewsWorkspace() {
   const [stopTarget, setStopTarget] = useState<NewsItem | null>(null);
   const [sentimentTarget, setSentimentTarget] = useState<NewsItem | null>(null);
   const [batchReportTarget, setBatchReportTarget] = useState<AnalysisBatch | null>(null);
+  const [selectionReport, setSelectionReport] = useState<BatchSummaryReport | null>(null);
+  const [selectionReportIds, setSelectionReportIds] = useState<number[]>([]);
+  const [selectionReportOpen, setSelectionReportOpen] = useState(false);
   const [exportTarget, setExportTarget] = useState<NewsItem | null>(null);
   const [exportingFormat, setExportingFormat] = useState<"xlsx" | "csv" | null>(null);
   const [bulkExportingFormat, setBulkExportingFormat] = useState<"xlsx" | "csv" | null>(null);
@@ -1320,6 +1323,21 @@ export default function NewsWorkspace() {
     onError: (error: InsightApiError) => toast.error(error.message || "Failed to generate report"),
   });
 
+  const generateSelectionReportMutation = useMutation({
+    mutationFn: async (ids: number[]) =>
+      insightFetch<{ data: BatchSummaryReport }>("/news/selection-report", "POST", { ids }),
+    onSuccess: ({ data }, ids) => {
+      setSelectionReport(data);
+      setSelectionReportIds(ids);
+      setSelectionReportOpen(true);
+      toast.success(
+        `Report generated for ${ids.length} selected ${ids.length === 1 ? "story" : "stories"}`,
+      );
+    },
+    onError: (error: InsightApiError) =>
+      toast.error(error.message || "Failed to generate selected report"),
+  });
+
   const openBatchReportPdf = useCallback(async (batch: AnalysisBatch, download = false) => {
     try {
       const blob = await insightFetch<Blob>(
@@ -1342,6 +1360,26 @@ export default function NewsWorkspace() {
       toast.error(error instanceof Error ? error.message : "Failed to open batch report");
     }
   }, []);
+
+  const downloadSelectionReportPdf = useCallback(async () => {
+    if (selectionReportIds.length === 0) return;
+    try {
+      const blob = await insightFetch<Blob>(
+        "/news/selection-report.pdf",
+        "POST",
+        { ids: selectionReportIds },
+        { responseType: "blob" },
+      );
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `insight-selected-${selectionReportIds.length}-stories-summary.pdf`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to download selected report");
+    }
+  }, [selectionReportIds]);
 
   const allStories = useMemo(
     () =>
@@ -2185,6 +2223,20 @@ export default function NewsWorkspace() {
           <div className="flex flex-wrap items-center gap-2">
             {selectedNewsIds.size > 0 && (
               <>
+                <Button
+                  variant="outline"
+                  disabled={generateSelectionReportMutation.isPending}
+                  onClick={() =>
+                    generateSelectionReportMutation.mutate(Array.from(selectedNewsIds))
+                  }
+                >
+                  {generateSelectionReportMutation.isPending ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="size-4" />
+                  )}
+                  Generate report ({selectedNewsIds.size})
+                </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     disabled={bulkExportingFormat !== null}
@@ -2959,6 +3011,19 @@ export default function NewsWorkspace() {
         onDownload={() => {
           if (batchReportTarget) void openBatchReportPdf(batchReportTarget, true);
         }}
+      />
+
+      <BatchReportDialog
+        batch={null}
+        report={selectionReport}
+        loading={generateSelectionReportMutation.isPending}
+        open={selectionReportOpen}
+        title="Selected stories report"
+        onOpenChange={(open) => {
+          setSelectionReportOpen(open);
+          if (!open) setSelectionReport(null);
+        }}
+        onDownload={() => void downloadSelectionReportPdf()}
       />
 
       {/* ── Details Dialog ── */}
