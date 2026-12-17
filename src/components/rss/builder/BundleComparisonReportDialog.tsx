@@ -70,9 +70,17 @@ export default function BundleComparisonReportDialog({
     }
   };
 
+  const printReport = () => {
+    const printingClass = "printing-bundle-report";
+    const cleanup = () => document.body.classList.remove(printingClass);
+    document.body.classList.add(printingClass);
+    window.addEventListener("afterprint", cleanup, { once: true });
+    window.print();
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-none overflow-x-hidden sm:max-w-[min(72rem,calc(100vw-3rem))] print:max-h-none print:max-w-none print:overflow-visible">
+      <DialogContent className="bundle-report-dialog w-[calc(100vw-2rem)] max-w-none overflow-x-hidden sm:max-w-[min(72rem,calc(100vw-3rem))] print:max-h-none print:max-w-none print:overflow-visible">
         <DialogHeader className="print:hidden">
           <DialogTitle className="flex items-center gap-2">
             <BarChart3 className="size-5" />{" "}
@@ -195,7 +203,7 @@ export default function BundleComparisonReportDialog({
         )}
 
         {report && (
-          <article className="space-y-6" id="starred-bundle-report">
+          <article className="bundle-print-report space-y-6" id="starred-bundle-report">
             <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
               <div>
                 <p className="text-xs font-semibold tracking-widest text-slate-400 uppercase">
@@ -210,13 +218,13 @@ export default function BundleComparisonReportDialog({
               </div>
               <div className="flex flex-wrap gap-2 print:hidden">
                 <CopyTextReportControl buildText={(level) => bundleTextReport(report, level)} />
-                <Button variant="outline" onClick={() => window.print()}>
+                <Button variant="outline" onClick={printReport}>
                   <FileDown className="mr-2 size-4" /> Save as PDF
                 </Button>
               </div>
             </header>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="bundle-print-metrics grid gap-3 sm:grid-cols-3">
               <Metric label="Posts analyzed" value={report.totals.posts} />
               <Metric label="Media sources" value={report.totals.sources} />
               <Metric label="Bundles compared" value={report.totals.bundles} />
@@ -269,7 +277,7 @@ export default function BundleComparisonReportDialog({
                     return (
                       <div
                         key={`${source.id}-${source.name}`}
-                        className="border-b border-slate-100 p-3 last:border-b-0"
+                        className="bundle-print-source-row border-b border-slate-100 p-3 last:border-b-0"
                       >
                         <div className="flex items-center justify-between gap-3 text-sm">
                           <span className="min-w-0 truncate font-medium text-slate-800">
@@ -356,7 +364,7 @@ function BundleAnalysisCard({
   } as const;
 
   return (
-    <article className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+    <article className="bundle-print-card flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h4 className="truncate text-sm font-semibold text-slate-900">{bundle.name}</h4>
@@ -416,7 +424,7 @@ function TimelineChart({ rows }: { rows: StudioBundleComparisonReport["timeline"
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 p-4">
+    <div className="bundle-print-chart rounded-2xl border border-slate-200 p-4">
       <div className="flex h-44 items-end gap-1.5" aria-label="Daily coverage chart">
         {visible.map((row) => {
           const height = Math.max(8, (row.total / max) * 100);

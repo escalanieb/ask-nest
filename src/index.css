@@ -381,3 +381,73 @@ body,
   white-space: nowrap;
   box-shadow: 0 2px 6px rgb(15 23 42 / 18%);
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body.printing-bundle-report #root,
+  body.printing-bundle-report [data-slot="dialog-overlay"] {
+    display: none !important;
+  }
+
+  body.printing-bundle-report .bundle-report-dialog {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    color: #0f172a !important;
+    outline: 0 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  body.printing-bundle-report .bundle-report-dialog > [data-slot="dialog-close"] {
+    display: none !important;
+  }
+
+  body.printing-bundle-report .bundle-print-report {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  body.printing-bundle-report .bundle-print-report > * + * {
+    margin-top: 7mm !important;
+  }
+
+  body.printing-bundle-report .bundle-print-report header,
+  body.printing-bundle-report .bundle-print-metrics,
+  body.printing-bundle-report .bundle-print-card,
+  body.printing-bundle-report .bundle-print-source-row,
+  body.printing-bundle-report .bundle-print-chart {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body.printing-bundle-report .bundle-print-report section {
+    overflow: visible !important;
+  }
+
+  body.printing-bundle-report .bundle-print-report .max-h-\[430px\] {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
