@@ -1,4 +1,5 @@
 import { apiFetch } from "./_fetch";
+import { downloadDatasetFile } from "./datasetApi";
 
 export type StudioSourceKind =
   | "fb_page"
@@ -95,13 +96,44 @@ export interface StudioBundlePreview {
   items: StudioPreviewItem[];
 }
 
+/** Sums over the posts whose numbers were collected; `collected` can be below `posts`. */
+export interface StudioEngagement {
+  posts: number;
+  collected: number;
+  reactions: number;
+  comments: number;
+  shares: number;
+}
+
+export type StudioReaction = "like" | "love" | "care" | "haha" | "wow" | "sad" | "anger";
+
+export interface StudioReportPost {
+  id: number;
+  source_name: string;
+  title: string;
+  link: string;
+  type: "post" | "reel";
+  tone: "positive" | "negative" | "neutral" | null;
+  bundles: string[];
+  published_at: string | null;
+  /** Null means not collected or not available, never zero. */
+  reactions: number | null;
+  comments: number | null;
+  shares: number | null;
+  reaction_breakdown: Record<StudioReaction, number | null> | null;
+  collected_at: string | null;
+}
+
+export type StudioReportPostSort = "published_at" | "reactions" | "comments" | "shares";
+
 export interface StudioBundleComparisonReport {
   generated_at: string;
   focus: string;
   period: { days: number; from: string; to: string };
   /** The dates the posts really span, often shorter than the requested period. */
   coverage?: { from: string; to: string } | null;
-  totals: { posts: number; sources: number; bundles: number };
+  totals: { posts: number; sources: number; bundles: number; engagement?: StudioEngagement };
+  top_posts?: StudioReportPost[];
   bundles: Array<{
     slug: string;
     name: string;
@@ -110,6 +142,8 @@ export interface StudioBundleComparisonReport {
     positive: number;
     negative: number;
     neutral: number;
+    unanalyzed?: number;
+    engagement?: StudioEngagement;
     dominant_tone: "positive" | "negative" | "neutral" | "mixed";
     top_source: string | null;
     top_source_posts: number;
@@ -122,6 +156,8 @@ export interface StudioBundleComparisonReport {
     positive: number;
     negative: number;
     neutral: number;
+    unanalyzed?: number;
+    engagement?: StudioEngagement;
     dominant_tone: "positive" | "negative" | "neutral" | "mixed";
   }>;
   timeline_unit?: "hour" | "day";
@@ -131,6 +167,7 @@ export interface StudioBundleComparisonReport {
     positive: number;
     negative: number;
     neutral: number;
+    unanalyzed?: number;
   }>;
   ai: { available: boolean; summary: string; insights: string[]; classified_posts: number };
 }
@@ -193,6 +230,21 @@ export const rssStudioApi = {
   getComparisonReport: (reportId: string): Promise<StudioBundleComparisonJob> =>
     apiFetch<StudioBundleComparisonJob>(
       `/rss/studio/reports/comparison/${encodeURIComponent(reportId)}`,
+    ),
+
+  getReportPosts: (
+    reportId: string,
+    sort: StudioReportPostSort,
+    page: number,
+  ): Promise<{ data: StudioReportPost[]; page: number; last_page: number; total: number }> =>
+    apiFetch(
+      `/rss/studio/reports/comparison/${encodeURIComponent(reportId)}/posts?${new URLSearchParams({ sort, page: String(page) })}`,
+    ),
+
+  downloadReportExcel: (reportId: string): Promise<void> =>
+    downloadDatasetFile(
+      `/rss/studio/reports/comparison/${encodeURIComponent(reportId)}/export`,
+      "rss-posts.xlsx",
     ),
 
   createSource: (input: CreateStudioSourceInput): Promise<StudioSource> =>

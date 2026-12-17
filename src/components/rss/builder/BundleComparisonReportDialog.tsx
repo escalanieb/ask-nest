@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { rssErrorMessage } from "../../../lib/rssReader";
 import { bundleCoverage, bundleTextReport } from "../../../lib/copyReadyReport";
 import { CopyTextReportControl } from "../../CopyTextReportControl";
+import { EngagementSection, ReportPostsTable } from "./BundleReportPosts";
 import {
   rssStudioApi,
   type StudioBundle,
@@ -33,6 +34,7 @@ export default function BundleComparisonReportDialog({
   const [focus, setFocus] = useState("Alan Peter Cayetano");
   const [days, setDays] = useState(30);
   const [report, setReport] = useState<StudioBundleComparisonReport | null>(null);
+  const [reportId, setReportId] = useState("");
   const [loading, setLoading] = useState(false);
   const [generationStatus, setGenerationStatus] = useState<"queued" | "processing">("queued");
   const [error, setError] = useState("");
@@ -82,6 +84,7 @@ export default function BundleComparisonReportDialog({
 
         const status = await rssStudioApi.getComparisonReport(job.id);
         if (status.status === "completed" && status.report) {
+          setReportId(job.id);
           setReport(status.report);
           return;
         }
@@ -246,7 +249,7 @@ export default function BundleComparisonReportDialog({
         )}
 
         {report && (
-          <article className="bundle-print-report space-y-6" id="starred-bundle-report">
+          <article className="bundle-print-report min-w-0 space-y-6" id="starred-bundle-report">
             <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
               <div>
                 <p className="text-xs font-semibold tracking-widest text-slate-400 uppercase">
@@ -261,8 +264,8 @@ export default function BundleComparisonReportDialog({
                 </p>
                 {report.coverage && (
                   <p className="mt-1 text-xs text-slate-400">
-                    Requested: last {report.period.days} days. Feeds return only each bundle’s
-                    latest posts, so older posts may be missing.
+                    Requested: last {report.period.days} days. Posts from before saving started are
+                    not available.
                   </p>
                 )}
               </div>
@@ -275,7 +278,7 @@ export default function BundleComparisonReportDialog({
             </header>
 
             <div className="bundle-print-metrics grid gap-3 sm:grid-cols-3">
-              <Metric label="Posts analyzed" value={report.totals.posts} />
+              <Metric label="Posts covered" value={report.totals.posts} />
               <Metric label="Media sources" value={report.totals.sources} />
               <Metric label="Bundles compared" value={report.totals.bundles} />
             </div>
@@ -293,6 +296,8 @@ export default function BundleComparisonReportDialog({
                 ))}
               </div>
             </section>
+
+            <EngagementSection report={report} />
 
             <section>
               <div className="mb-3 flex items-center gap-2">
@@ -323,7 +328,7 @@ export default function BundleComparisonReportDialog({
               <div className="overflow-hidden rounded-2xl border border-slate-200">
                 <div className="max-h-[430px] overflow-y-auto print:max-h-none print:overflow-visible">
                   {report.sources.map((source, index) => {
-                    const total = Math.max(1, source.total_posts);
+                    const total = Math.max(1, source.positive + source.negative + source.neutral);
                     return (
                       <div
                         key={`${source.id}-${source.name}`}
@@ -362,8 +367,11 @@ export default function BundleComparisonReportDialog({
                           <span className="text-emerald-700">Positive {source.positive}</span>
                           <span className="text-rose-700">Negative {source.negative}</span>
                           <span>Neutral {source.neutral}</span>
+                          {!!source.unanalyzed && <span>Not analyzed {source.unanalyzed}</span>}
                           <span className="ml-auto capitalize">
-                            Dominant: {source.dominant_tone}
+                            {source.positive + source.negative + source.neutral === 0
+                              ? "Tone not analyzed"
+                              : `Dominant: ${source.dominant_tone}`}
                           </span>
                         </div>
                       </div>
@@ -380,9 +388,11 @@ export default function BundleComparisonReportDialog({
               <TimelineChart rows={report.timeline} hourly={report.timeline_unit === "hour"} />
             </section>
 
+            <ReportPostsTable key={reportId} reportId={reportId} />
+
             <p className="text-[11px] text-slate-400">
               Generated {new Date(report.generated_at).toLocaleString()}. Tone is AI-classified
-              toward the selected focus; activity counts come directly from feed data.
+              toward the selected focus; activity counts come directly from saved feed posts.
             </p>
           </article>
         )}
@@ -395,7 +405,9 @@ function Metric({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4">
       <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className="mt-1 text-3xl font-bold tabular-nums text-slate-950">{value}</p>
+      <p className="mt-1 text-3xl font-bold tabular-nums text-slate-950">
+        {value.toLocaleString("en-PH")}
+      </p>
     </div>
   );
 }
@@ -405,7 +417,8 @@ function BundleAnalysisCard({
 }: {
   bundle: StudioBundleComparisonReport["bundles"][number];
 }) {
-  const total = Math.max(1, bundle.post_count);
+  const analyzed = bundle.positive + bundle.negative + bundle.neutral;
+  const total = Math.max(1, analyzed);
   const toneStyles = {
     positive: "border-emerald-200 bg-emerald-50 text-emerald-700",
     negative: "border-rose-200 bg-rose-50 text-rose-700",
@@ -421,6 +434,11 @@ function BundleAnalysisCard({
           <p className="mt-1 text-xs text-slate-500">
             {bundle.post_count} posts · {bundle.source_count} sources
           </p>
+          {!!bundle.unanalyzed && (
+            <p className="text-[11px] text-slate-400">
+              Tone from {analyzed} of {bundle.post_count} posts
+            </p>
+          )}
         </div>
         <span
           className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-semibold capitalize ${toneStyles[bundle.dominant_tone]}`}
@@ -495,7 +513,7 @@ function TimelineChart({
             <div
               key={row.date}
               className="flex h-full min-w-0 flex-1 flex-col"
-              title={`${label}: ${row.total} posts (${row.positive} positive, ${row.negative} negative, ${row.neutral} neutral)`}
+              title={`${label}: ${row.total} posts (${row.positive} positive, ${row.negative} negative, ${row.neutral} neutral${row.unanalyzed ? `, ${row.unanalyzed} not analyzed` : ""})`}
             >
               <span className="text-center text-[10px] font-medium text-slate-600 tabular-nums">
                 {row.total}
@@ -508,6 +526,7 @@ function TimelineChart({
                   <span className="bg-emerald-500" style={{ flex: row.positive }} />
                   <span className="bg-rose-500" style={{ flex: row.negative }} />
                   <span className="bg-slate-400" style={{ flex: row.neutral }} />
+                  <span className="bg-slate-200" style={{ flex: row.unanalyzed ?? 0 }} />
                 </div>
               </div>
               <span className="mt-1 truncate text-center text-[9px] text-slate-400">{label}</span>
@@ -528,6 +547,12 @@ function TimelineChart({
           <i className="mr-1 inline-block size-2 rounded-full bg-slate-400" />
           Neutral
         </span>
+        {visible.some((row) => row.unanalyzed) && (
+          <span>
+            <i className="mr-1 inline-block size-2 rounded-full bg-slate-200" />
+            Not analyzed
+          </span>
+        )}
       </div>
     </div>
   );

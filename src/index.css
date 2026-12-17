@@ -439,6 +439,7 @@ body,
   body.printing-bundle-report .bundle-print-metrics,
   body.printing-bundle-report .bundle-print-card,
   body.printing-bundle-report .bundle-print-source-row,
+  body.printing-bundle-report .bundle-print-row,
   body.printing-bundle-report .bundle-print-chart {
     break-inside: avoid;
     page-break-inside: avoid;
