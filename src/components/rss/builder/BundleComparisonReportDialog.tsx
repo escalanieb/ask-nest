@@ -11,7 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { rssErrorMessage } from "../../../lib/rssReader";
-import { bundleTextReport } from "../../../lib/copyReadyReport";
+import { bundleCoverage, bundleTextReport } from "../../../lib/copyReadyReport";
 import { CopyTextReportControl } from "../../CopyTextReportControl";
 import {
   rssStudioApi,
@@ -256,8 +256,15 @@ export default function BundleComparisonReportDialog({
                   {bundle ? bundle.name : "Starred Bundle Comparison"}
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  Focus: {report.focus} · {report.period.from} to {report.period.to}
+                  Focus: {report.focus} · Posts from{" "}
+                  {bundleCoverage(report) || `${report.period.from} to ${report.period.to}`}
                 </p>
+                {report.coverage && (
+                  <p className="mt-1 text-xs text-slate-400">
+                    Requested: last {report.period.days} days. Feeds return only each bundle’s
+                    latest posts, so older posts may be missing.
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap gap-2 print:hidden">
                 <CopyTextReportControl buildText={(level) => bundleTextReport(report, level)} />
@@ -370,7 +377,7 @@ export default function BundleComparisonReportDialog({
               <h3 className="mb-3 text-sm font-semibold text-slate-900">
                 Coverage and tone over time
               </h3>
-              <TimelineChart rows={report.timeline} />
+              <TimelineChart rows={report.timeline} hourly={report.timeline_unit === "hour"} />
             </section>
 
             <p className="text-[11px] text-slate-400">
@@ -454,7 +461,19 @@ function BundleAnalysisCard({
   );
 }
 
-function TimelineChart({ rows }: { rows: StudioBundleComparisonReport["timeline"] }) {
+function hourLabel(date: string) {
+  return new Intl.DateTimeFormat("en-PH", { hour: "numeric", timeZone: "Asia/Manila" }).format(
+    new Date(date),
+  );
+}
+
+function TimelineChart({
+  rows,
+  hourly,
+}: {
+  rows: StudioBundleComparisonReport["timeline"];
+  hourly: boolean;
+}) {
   const visible = rows.filter((row) => row.date !== "Unknown").slice(-30);
   const max = Math.max(1, ...visible.map((row) => row.total));
 
@@ -470,24 +489,28 @@ function TimelineChart({ rows }: { rows: StudioBundleComparisonReport["timeline"
     <div className="bundle-print-chart rounded-2xl border border-slate-200 p-4">
       <div className="flex h-44 items-end gap-1.5" aria-label="Daily coverage chart">
         {visible.map((row) => {
-          const height = Math.max(8, (row.total / max) * 100);
+          const height = row.total === 0 ? 0 : Math.max(8, (row.total / max) * 100);
+          const label = hourly ? hourLabel(row.date) : row.date.slice(5);
           return (
             <div
               key={row.date}
-              className="group relative flex min-w-0 flex-1 flex-col justify-end"
-              title={`${row.date}: ${row.total} posts (${row.positive} positive, ${row.negative} negative, ${row.neutral} neutral)`}
+              className="flex h-full min-w-0 flex-1 flex-col"
+              title={`${label}: ${row.total} posts (${row.positive} positive, ${row.negative} negative, ${row.neutral} neutral)`}
             >
-              <div
-                className="flex w-full flex-col-reverse overflow-hidden rounded-t-sm"
-                style={{ height: `${height}%` }}
-              >
-                <span className="bg-emerald-500" style={{ flex: row.positive }} />
-                <span className="bg-rose-500" style={{ flex: row.negative }} />
-                <span className="bg-slate-400" style={{ flex: row.neutral }} />
-              </div>
-              <span className="mt-1 truncate text-center text-[8px] text-slate-400">
-                {row.date.slice(5)}
+              <span className="text-center text-[10px] font-medium text-slate-600 tabular-nums">
+                {row.total}
               </span>
+              <div className="relative min-h-0 flex-1">
+                <div
+                  className="absolute inset-x-0 bottom-0 mx-auto flex max-w-16 flex-col-reverse overflow-hidden rounded-t-sm"
+                  style={{ height: `${height}%` }}
+                >
+                  <span className="bg-emerald-500" style={{ flex: row.positive }} />
+                  <span className="bg-rose-500" style={{ flex: row.negative }} />
+                  <span className="bg-slate-400" style={{ flex: row.neutral }} />
+                </div>
+              </div>
+              <span className="mt-1 truncate text-center text-[9px] text-slate-400">{label}</span>
             </div>
           );
         })}

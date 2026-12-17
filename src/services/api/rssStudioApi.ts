@@ -99,6 +99,8 @@ export interface StudioBundleComparisonReport {
   generated_at: string;
   focus: string;
   period: { days: number; from: string; to: string };
+  /** The dates the posts really span, often shorter than the requested period. */
+  coverage?: { from: string; to: string } | null;
   totals: { posts: number; sources: number; bundles: number };
   bundles: Array<{
     slug: string;
@@ -122,6 +124,7 @@ export interface StudioBundleComparisonReport {
     neutral: number;
     dominant_tone: "positive" | "negative" | "neutral" | "mixed";
   }>;
+  timeline_unit?: "hour" | "day";
   timeline: Array<{
     date: string;
     total: number;

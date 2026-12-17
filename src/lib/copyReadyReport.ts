@@ -3,6 +3,7 @@ import type { StudioBundleComparisonReport } from "@/services/api/rssStudioApi";
 
 type TextReportInput = {
   asOf: string | Date;
+  coverage?: string;
   sentiment: string;
   traditionalMedia: number;
   personalities: number;
@@ -26,6 +27,17 @@ function timestamp(value: string | Date) {
     timeStyle: "short",
     timeZone: "Asia/Manila",
   }).format(date)} PHT`;
+}
+
+/** The dates a bundle report's posts really span, in Philippine time. */
+export function bundleCoverage(report: StudioBundleComparisonReport) {
+  if (!report.coverage) return "";
+  const range = new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Manila",
+  }).formatRange(new Date(report.coverage.from), new Date(report.coverage.to));
+  return `${range} PHT`;
 }
 
 function shorten(value: string | null | undefined, limit: number, sentenceLimit: number) {
@@ -70,6 +82,7 @@ function reportText(input: TextReportInput, level: TextReportLevel) {
     .slice(0, settings.recommendations);
   return [
     `Social Media Posts Analysis • As of ${timestamp(input.asOf)}`,
+    ...(input.coverage ? [`Posts from ${input.coverage}`] : []),
     "",
     `- General Sentiment: ${titleCase(input.sentiment)}`,
     `- Total Traditional Media Observed: ${input.traditionalMedia}`,
@@ -166,6 +179,7 @@ export function bundleTextReport(
   return reportText(
     {
       asOf: report.generated_at,
+      coverage: bundleCoverage(report),
       sentiment,
       traditionalMedia: report.totals.sources,
       personalities: report.focus.trim() ? 1 : 0,
