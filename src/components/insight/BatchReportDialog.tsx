@@ -1,4 +1,5 @@
-import { BarChart3, Download, ExternalLink, FileText } from "lucide-react";
+import { BarChart3, Copy, Download, ExternalLink, FileText } from "lucide-react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { AnalysisBatch, BatchSummaryReport, ReactionCounts } from "@/types/insight";
+import { batchTextReport, copyReportText } from "@/lib/copyReadyReport";
 
 const reactionLabels: Array<[keyof ReactionCounts, string, string]> = [
   ["like", "Like", "bg-blue-500"],
@@ -65,9 +67,24 @@ export function BatchReportDialog({
                 Consolidated analysis, visual trends, and source-level raw data.
               </DialogDescription>
             </div>
-            <Button type="button" variant="outline" disabled={!report} onClick={onDownload}>
-              <Download className="size-4" /> Download PDF
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!report}
+                onClick={() => {
+                  if (!report) return;
+                  void copyReportText(batchTextReport(report))
+                    .then(() => toast.success("Text report copied"))
+                    .catch(() => toast.error("Could not copy the text report"));
+                }}
+              >
+                <Copy className="size-4" /> Copy text report
+              </Button>
+              <Button type="button" variant="outline" disabled={!report} onClick={onDownload}>
+                <Download className="size-4" /> Download PDF
+              </Button>
+            </div>
           </div>
         </DialogHeader>
 

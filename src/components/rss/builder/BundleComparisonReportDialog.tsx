@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Brain, FileDown, Loader2, Sparkles } from "lucide-react";
+import { BarChart3, Brain, Copy, FileDown, Loader2, Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { rssErrorMessage } from "../../../lib/rssReader";
+import { bundleTextReport, copyReportText } from "../../../lib/copyReadyReport";
 import {
   rssStudioApi,
   type StudioBundle,
@@ -206,9 +208,21 @@ export default function BundleComparisonReportDialog({
                   Focus: {report.focus} · {report.period.from} to {report.period.to}
                 </p>
               </div>
-              <Button variant="outline" onClick={() => window.print()} className="print:hidden">
-                <FileDown className="mr-2 size-4" /> Save as PDF
-              </Button>
+              <div className="flex flex-wrap gap-2 print:hidden">
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    void copyReportText(bundleTextReport(report))
+                      .then(() => toast.success("Text report copied"))
+                      .catch(() => toast.error("Could not copy the text report"))
+                  }
+                >
+                  <Copy className="mr-2 size-4" /> Copy text report
+                </Button>
+                <Button variant="outline" onClick={() => window.print()}>
+                  <FileDown className="mr-2 size-4" /> Save as PDF
+                </Button>
+              </div>
             </header>
 
             <div className="grid gap-3 sm:grid-cols-3">

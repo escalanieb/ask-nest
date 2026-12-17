@@ -58,6 +58,7 @@ import {
   DEFAULT_ANALYSIS_CONTEXT,
   DEFAULT_ANALYSIS_SUBJECT,
 } from "@/components/insight/analysisFocusTemplates";
+import { copyReportText, storyTextReport } from "@/lib/copyReadyReport";
 
 import {
   AlertDialog,
@@ -3111,6 +3112,20 @@ export default function NewsWorkspace() {
                     <ExternalLink className="size-3.5" />
                     Open source link
                   </a>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="rounded-full"
+                    disabled={sentimentTarget.status !== "done"}
+                    onClick={() =>
+                      void copyReportText(storyTextReport(sentimentTarget))
+                        .then(() => toast.success("Text report copied"))
+                        .catch(() => toast.error("Could not copy the text report"))
+                    }
+                  >
+                    <Clipboard className="size-3.5" /> Copy text report
+                  </Button>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-4">
