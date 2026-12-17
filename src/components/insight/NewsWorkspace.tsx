@@ -1198,7 +1198,16 @@ export default function NewsWorkspace() {
       if (deferredSearch) params.set("q", deferredSearch);
       return insightFetch<PaginatedNewsFeedResponse>(`/news/feed?${params.toString()}`);
     },
-    refetchInterval: 60 * 1000,
+    // Poll quickly while anything on the page is still in progress, so status changes show without a manual refresh.
+    refetchInterval: (query) =>
+      (query.state.data?.data ?? []).some((entry) =>
+        (entry.type === "batch" ? entry.batch.items : [entry.story]).some((story) =>
+          ["queued", "scraping", "analyzing"].includes(story.status),
+        ),
+      )
+        ? 10 * 1000
+        : 60 * 1000,
+    refetchIntervalInBackground: true,
     retry: false,
   });
 
