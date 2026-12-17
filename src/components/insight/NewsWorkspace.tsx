@@ -58,7 +58,8 @@ import {
   DEFAULT_ANALYSIS_CONTEXT,
   DEFAULT_ANALYSIS_SUBJECT,
 } from "@/components/insight/analysisFocusTemplates";
-import { copyReportText, storyTextReport } from "@/lib/copyReadyReport";
+import { storyTextReport } from "@/lib/copyReadyReport";
+import { CopyTextReportControl } from "@/components/CopyTextReportControl";
 
 import {
   AlertDialog,
@@ -1092,6 +1093,7 @@ export default function NewsWorkspace() {
   const [search, setSearch] = useState("");
   const [toneFilter, setToneFilter] = useState<"all" | SentimentTone>("all");
   const [analysisFilter, setAnalysisFilter] = useState<"all" | AnalysisType>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "done">("all");
   const originFilter: "all" | "manual" | "rss" =
     requestedOrigin === "rss" || requestedOrigin === "manual" ? requestedOrigin : "all";
   const sourceFilter = requestedSource || "all";
@@ -1147,6 +1149,7 @@ export default function NewsWorkspace() {
       "insight-news",
       deferredSearch,
       analysisFilter,
+      statusFilter,
       originFilter,
       sourceFilter,
       pagination.pageIndex,
@@ -1158,6 +1161,7 @@ export default function NewsWorkspace() {
         per_page: String(pagination.pageSize),
       });
       if (analysisFilter !== "all") params.set("analysis_type", analysisFilter);
+      if (statusFilter !== "all") params.set("status", statusFilter);
       if (originFilter !== "all") params.set("origin", originFilter);
       if (sourceFilter !== "all") params.set("source", sourceFilter);
       if (deferredSearch) params.set("q", deferredSearch);
@@ -2138,6 +2142,27 @@ export default function NewsWorkspace() {
         ))}
       </section>
 
+      {/* ── Processing status filter ── */}
+      <section className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium text-muted-foreground shrink-0">Status</span>
+        {(["all", "done"] as const).map((status) => (
+          <Button
+            key={status}
+            variant={statusFilter === status ? "default" : "outline"}
+            onClick={() => {
+              setStatusFilter(status);
+              setSelectedNewsIds(new Set());
+              setPagination((current) =>
+                current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
+              );
+            }}
+            className="rounded-full px-4"
+          >
+            {status === "all" ? "All statuses" : "Done only"}
+          </Button>
+        ))}
+      </section>
+
       {/* ── Submission origin filter ── */}
       <section className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -3112,20 +3137,11 @@ export default function NewsWorkspace() {
                     <ExternalLink className="size-3.5" />
                     Open source link
                   </a>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="rounded-full"
+                  <CopyTextReportControl
+                    compact
                     disabled={sentimentTarget.status !== "done"}
-                    onClick={() =>
-                      void copyReportText(storyTextReport(sentimentTarget))
-                        .then(() => toast.success("Text report copied"))
-                        .catch(() => toast.error("Could not copy the text report"))
-                    }
-                  >
-                    <Clipboard className="size-3.5" /> Copy text report
-                  </Button>
+                    buildText={(level) => storyTextReport(sentimentTarget, level)}
+                  />
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-4">

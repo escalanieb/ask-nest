@@ -216,6 +216,14 @@ export interface BatchSummaryReport {
     link_count: number;
   }>;
   themes?: Array<{ theme: string; count: number }>;
+  top_risks?: Array<{
+    id: number;
+    title: string;
+    risk_level: number;
+    sentiment: string;
+    summary?: string | null;
+    link: string;
+  }>;
   recommendations?: string[];
   links: ReportRawLink[];
 }

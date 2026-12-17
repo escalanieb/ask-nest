@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Brain, Copy, FileDown, Loader2, Sparkles } from "lucide-react";
-import { toast } from "sonner";
+import { BarChart3, Brain, FileDown, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,7 +11,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { rssErrorMessage } from "../../../lib/rssReader";
-import { bundleTextReport, copyReportText } from "../../../lib/copyReadyReport";
+import { bundleTextReport } from "../../../lib/copyReadyReport";
+import { CopyTextReportControl } from "../../CopyTextReportControl";
 import {
   rssStudioApi,
   type StudioBundle,
@@ -209,16 +209,7 @@ export default function BundleComparisonReportDialog({
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 print:hidden">
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    void copyReportText(bundleTextReport(report))
-                      .then(() => toast.success("Text report copied"))
-                      .catch(() => toast.error("Could not copy the text report"))
-                  }
-                >
-                  <Copy className="mr-2 size-4" /> Copy text report
-                </Button>
+                <CopyTextReportControl buildText={(level) => bundleTextReport(report, level)} />
                 <Button variant="outline" onClick={() => window.print()}>
                   <FileDown className="mr-2 size-4" /> Save as PDF
                 </Button>

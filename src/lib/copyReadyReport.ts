@@ -10,6 +10,8 @@ type TextReportInput = {
   recommendations: string[];
 };
 
+export type TextReportLevel = "concise" | "standard" | "detailed";
+
 function titleCase(value: string | null | undefined) {
   const clean = String(value || "neutral")
     .trim()
@@ -26,22 +28,46 @@ function timestamp(value: string | Date) {
   }).format(date)} PHT`;
 }
 
-function concise(value: string | null | undefined, limit = 240) {
+function shorten(value: string | null | undefined, limit: number, sentenceLimit: number) {
   const clean = String(value || "")
     .replace(/\s+/g, " ")
     .trim();
   if (!clean) return "";
-  const firstSentence = clean.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? clean;
-  if (firstSentence.length <= limit) return firstSentence;
-  const shortened = firstSentence
+  const sentences = clean.match(/.*?[.!?](?=\s|$)|.+$/g) ?? [clean];
+  const selected = sentences.slice(0, sentenceLimit).join(" ").trim();
+  if (selected.length <= limit) return selected;
+  const shortened = selected
     .slice(0, limit + 1)
     .replace(/\s+\S*$/, "")
     .trim();
   return `${shortened}…`;
 }
 
-function reportText(input: TextReportInput) {
-  const recommendation = input.recommendations.map((item) => concise(item)).find(Boolean);
+function reportText(input: TextReportInput, level: TextReportLevel) {
+  const settings = {
+    concise: {
+      explainerLength: 300,
+      explainerSentences: 2,
+      recommendations: 1,
+      recommendationLength: 180,
+    },
+    standard: {
+      explainerLength: 650,
+      explainerSentences: 4,
+      recommendations: 2,
+      recommendationLength: 300,
+    },
+    detailed: {
+      explainerLength: 1600,
+      explainerSentences: 10,
+      recommendations: 5,
+      recommendationLength: 600,
+    },
+  }[level];
+  const recommendations = input.recommendations
+    .map((item) => shorten(item, settings.recommendationLength, level === "detailed" ? 4 : 2))
+    .filter(Boolean)
+    .slice(0, settings.recommendations);
   return [
     `Social Media Posts Analysis • As of ${timestamp(input.asOf)}`,
     "",
@@ -50,25 +76,31 @@ function reportText(input: TextReportInput) {
     `- Total Personalities Observed: ${input.personalities}`,
     "",
     "- General Sentiment Explainer:",
-    concise(input.explainer, 300) || "No sentiment explainer was provided.",
+    shorten(input.explainer, settings.explainerLength, settings.explainerSentences) ||
+      "No sentiment explainer was provided.",
     "",
     "- Recommendations for Consideration:",
-    `- ${recommendation || "Continue monitoring for meaningful changes in sentiment."}`,
+    ...(recommendations.length
+      ? recommendations.map((item) => `- ${item}`)
+      : ["- Continue monitoring for meaningful changes in sentiment."]),
   ].join("\n");
 }
 
-export function storyTextReport(story: NewsItem) {
-  return reportText({
-    asOf: story.updated_at || new Date(),
-    sentiment: story.sentiment?.overall_sentiment || "neutral",
-    traditionalMedia: story.source?.trim() ? 1 : 0,
-    personalities: story.analysis_subject?.trim() ? 1 : 0,
-    explainer: story.summary || "No story summary was provided.",
-    recommendations: story.reco_action ? [story.reco_action] : [],
-  });
+export function storyTextReport(story: NewsItem, level: TextReportLevel = "concise") {
+  return reportText(
+    {
+      asOf: story.updated_at || new Date(),
+      sentiment: story.sentiment?.overall_sentiment || "neutral",
+      traditionalMedia: story.source?.trim() ? 1 : 0,
+      personalities: story.analysis_subject?.trim() ? 1 : 0,
+      explainer: story.summary || "No story summary was provided.",
+      recommendations: story.reco_action ? [story.reco_action] : [],
+    },
+    level,
+  );
 }
 
-export function batchTextReport(report: BatchSummaryReport) {
+export function batchTextReport(report: BatchSummaryReport, level: TextReportLevel = "concise") {
   const media = new Set(
     report.links
       .map((link) => link.source?.trim())
@@ -89,17 +121,36 @@ export function batchTextReport(report: BatchSummaryReport) {
   ]
     .filter(Boolean)
     .join(" ");
-  return reportText({
-    asOf: report.generated_at,
-    sentiment: report.dominant_sentiment,
-    traditionalMedia: media.size,
-    personalities: hasSpecificSubject ? 1 : 0,
-    explainer,
-    recommendations: report.recommendations ?? [],
-  });
+  const priorityRisks = (report.top_risks ?? [])
+    .slice(0, level === "detailed" ? 3 : 1)
+    .map((risk) => `${risk.title} (risk ${risk.risk_level}/5): ${risk.summary || risk.sentiment}`)
+    .join(" ");
+  const expandedExplainer = [
+    report.executive_summary,
+    level === "detailed"
+      ? `The selected coverage includes ${report.raw_totals.analyzed_comments} analyzed comments, ${report.raw_totals.reactions} reactions, ${report.raw_totals.views} views, and ${report.raw_totals.shares} shares.`
+      : "",
+    priorityRisks ? `Priority item: ${priorityRisks}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return reportText(
+    {
+      asOf: report.generated_at,
+      sentiment: report.dominant_sentiment,
+      traditionalMedia: media.size,
+      personalities: hasSpecificSubject ? 1 : 0,
+      explainer: level === "concise" ? explainer : expandedExplainer,
+      recommendations: report.recommendations ?? [],
+    },
+    level,
+  );
 }
 
-export function bundleTextReport(report: StudioBundleComparisonReport) {
+export function bundleTextReport(
+  report: StudioBundleComparisonReport,
+  level: TextReportLevel = "concise",
+) {
   const toneCounts = report.sources.reduce(
     (counts, source) => {
       counts.positive += source.positive;
@@ -112,14 +163,17 @@ export function bundleTextReport(report: StudioBundleComparisonReport) {
   const maximum = Math.max(toneCounts.positive, toneCounts.negative, toneCounts.neutral);
   const leaders = Object.entries(toneCounts).filter(([, count]) => count === maximum);
   const sentiment = leaders.length === 1 ? leaders[0][0] : "mixed";
-  return reportText({
-    asOf: report.generated_at,
-    sentiment,
-    traditionalMedia: report.totals.sources,
-    personalities: report.focus.trim() ? 1 : 0,
-    explainer: report.ai.summary || report.bundles.map((bundle) => bundle.summary).join(" "),
-    recommendations: report.ai.insights,
-  });
+  return reportText(
+    {
+      asOf: report.generated_at,
+      sentiment,
+      traditionalMedia: report.totals.sources,
+      personalities: report.focus.trim() ? 1 : 0,
+      explainer: report.ai.summary || report.bundles.map((bundle) => bundle.summary).join(" "),
+      recommendations: report.ai.insights,
+    },
+    level,
+  );
 }
 
 export async function copyReportText(text: string) {
