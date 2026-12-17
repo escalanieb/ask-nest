@@ -53,9 +53,7 @@ import type {
 import { BatchReportDialog } from "@/components/insight/BatchReportDialog";
 import { ExportDialog } from "@/components/insight/ExportDialog";
 import { RawAnalysisData } from "@/components/insight/RawAnalysisData";
-import {
-  AnalysisFocusFields,
-} from "@/components/insight/AnalysisFocusFields";
+import { AnalysisFocusFields } from "@/components/insight/AnalysisFocusFields";
 import {
   DEFAULT_ANALYSIS_CONTEXT,
   DEFAULT_ANALYSIS_SUBJECT,
@@ -185,10 +183,12 @@ const sentimentToneStyles: Record<SentimentTone, string> = {
   mixed: "bg-amber-500/12 text-amber-700 ring-amber-500/20",
 };
 
-type AnalysisStatus = "scraping" | "done" | "failed";
+type AnalysisStatus = "queued" | "scraping" | "analyzing" | "done" | "failed";
 
 function getAnalysisStatus(value?: string | null): AnalysisStatus {
   if (value === "failed") return "failed";
+  if (value === "queued") return "queued";
+  if (value === "analyzing") return "analyzing";
   if (value === "scraping") return "scraping";
   return "done";
 }
@@ -199,6 +199,24 @@ function StatusBadge({ status }: { status: AnalysisStatus }) {
       <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-700 ring-1 ring-rose-500/20">
         <AlertTriangle className="size-3.5" />
         Failed
+      </span>
+    );
+  }
+
+  if (status === "queued") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-700 ring-1 ring-sky-500/20">
+        <Clock3 className="size-3.5" />
+        Queued
+      </span>
+    );
+  }
+
+  if (status === "analyzing") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/10 px-2.5 py-1 text-xs font-medium text-violet-700 ring-1 ring-violet-500/20">
+        <Sparkles className="size-3.5" />
+        Analyzing
       </span>
     );
   }
@@ -854,10 +872,9 @@ function isMonitoringOngoing(news: NewsItem) {
     return false;
   }
 
-  const trackingEndsAt =
-    news.tracking_ends_at
-      ? new Date(news.tracking_ends_at).getTime()
-      : new Date(news.created_at).getTime() + (news.track_days ?? 3) * 24 * 60 * 60 * 1000;
+  const trackingEndsAt = news.tracking_ends_at
+    ? new Date(news.tracking_ends_at).getTime()
+    : new Date(news.created_at).getTime() + (news.track_days ?? 3) * 24 * 60 * 60 * 1000;
 
   return trackingEndsAt > Date.now();
 }
@@ -912,10 +929,9 @@ function NextRoundSchedule({
 
   const intervalMinutes = news.interval_minutes ?? 180;
   const nextRoundAt = new Date(latestSnapshot.captured_at).getTime() + intervalMinutes * 60 * 1000;
-  const trackingEndsAt =
-    news.tracking_ends_at
-      ? new Date(news.tracking_ends_at).getTime()
-      : new Date(news.created_at).getTime() + (news.track_days ?? 3) * 24 * 60 * 60 * 1000;
+  const trackingEndsAt = news.tracking_ends_at
+    ? new Date(news.tracking_ends_at).getTime()
+    : new Date(news.created_at).getTime() + (news.track_days ?? 3) * 24 * 60 * 60 * 1000;
 
   if (nextRoundAt > trackingEndsAt) {
     return (
@@ -1379,9 +1395,7 @@ export default function NewsWorkspace() {
       const stories = item.batch?.items ?? [item];
       return (
         toneFilter === "all" ||
-        stories.some(
-          (story) => getSentimentTone(story.sentiment?.overall_sentiment) === toneFilter,
-        )
+        stories.some((story) => getSentimentTone(story.sentiment?.overall_sentiment) === toneFilter)
       );
     });
   }, [items, toneFilter]);
@@ -1510,7 +1524,8 @@ export default function NewsWorkspace() {
           const visibleIds = filteredItems.flatMap((item) =>
             item.batch ? item.batch.items.map((story) => story.id) : [item.id],
           );
-          const checked = visibleIds.length > 0 && visibleIds.every((id) => selectedNewsIds.has(id));
+          const checked =
+            visibleIds.length > 0 && visibleIds.every((id) => selectedNewsIds.has(id));
           return (
             <input
               type="checkbox"
@@ -1583,6 +1598,8 @@ export default function NewsWorkspace() {
           const tone = getSentimentTone(info.row.original.sentiment?.overall_sentiment);
           if (batch) {
             const total = Math.max(batch.total_count, 1);
+            const queuedCount = batch.queued_count ?? 0;
+            const analyzingCount = batch.analyzing_count ?? 0;
             return (
               <div className="min-w-0 space-y-2.5">
                 <div>
@@ -1594,15 +1611,23 @@ export default function NewsWorkspace() {
                 </div>
                 <div
                   className="flex h-1.5 overflow-hidden rounded-full bg-muted"
-                  aria-label={`${batch.done_count} done, ${batch.scraping_count} processing, ${batch.failed_count} failed`}
+                  aria-label={`${batch.done_count} done, ${queuedCount} queued, ${batch.scraping_count} scraping, ${analyzingCount} analyzing, ${batch.failed_count} failed`}
                 >
                   <span
                     className="bg-emerald-500"
                     style={{ width: `${(batch.done_count / total) * 100}%` }}
                   />
                   <span
+                    className="bg-sky-400"
+                    style={{ width: `${(queuedCount / total) * 100}%` }}
+                  />
+                  <span
                     className="bg-amber-400"
                     style={{ width: `${(batch.scraping_count / total) * 100}%` }}
+                  />
+                  <span
+                    className="bg-violet-500"
+                    style={{ width: `${(analyzingCount / total) * 100}%` }}
                   />
                   <span
                     className="bg-rose-500"
@@ -1641,6 +1666,14 @@ export default function NewsWorkspace() {
           return (
             <div className="space-y-1.5">
               <StatusBadge status={getAnalysisStatus(info.getValue())} />
+              {!batch && info.row.original.status === "queued" ? (
+                <p className="max-w-44 text-[11px] leading-4 text-muted-foreground">
+                  Waiting for worker
+                  {info.row.original.queue_position
+                    ? ` · #${info.row.original.queue_position} · ~${info.row.original.estimated_wait_minutes ?? 0} min`
+                    : ""}
+                </p>
+              ) : null}
               {batch ? (
                 <div className="space-y-1.5">
                   <p className="whitespace-nowrap text-[11px] text-muted-foreground">
@@ -1731,13 +1764,24 @@ export default function NewsWorkspace() {
             const expanded = expandedBatchIds.has(batch.id);
             return (
               <div className="flex flex-wrap items-center justify-end gap-2">
-                {batch.report_ready && (
-                  batch.report_status === "ready" ? (
+                {batch.report_ready &&
+                  (batch.report_status === "ready" ? (
                     <>
-                      <Button size="sm" variant="outline" className="rounded-full" onClick={() => setBatchReportTarget(batch)}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="rounded-full"
+                        onClick={() => setBatchReportTarget(batch)}
+                      >
                         <FileText className="size-4" /> View report
                       </Button>
-                      <Button size="sm" variant="ghost" className="rounded-full" title="Download PDF" onClick={() => openBatchReportPdf(batch, true)}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="rounded-full"
+                        title="Download PDF"
+                        onClick={() => openBatchReportPdf(batch, true)}
+                      >
                         <Download className="size-4" />
                       </Button>
                     </>
@@ -1749,13 +1793,15 @@ export default function NewsWorkspace() {
                       disabled={generateBatchReportMutation.isPending}
                       onClick={() => generateBatchReportMutation.mutate(batch.id)}
                     >
-                      {generateBatchReportMutation.isPending && generateBatchReportMutation.variables === batch.id
-                        ? <Loader2 className="size-4 animate-spin" />
-                        : <Sparkles className="size-4" />}
+                      {generateBatchReportMutation.isPending &&
+                      generateBatchReportMutation.variables === batch.id ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <Sparkles className="size-4" />
+                      )}
                       Generate report
                     </Button>
-                  )
-                )}
+                  ))}
                 <Button
                   size="sm"
                   variant="outline"
@@ -2167,7 +2213,11 @@ export default function NewsWorkspace() {
                   variant="destructive"
                   disabled={bulkDeleteMutation.isPending}
                   onClick={() => {
-                    if (window.confirm(`Delete ${selectedNewsIds.size} selected ${selectedNewsIds.size === 1 ? "story" : "stories"}?`)) {
+                    if (
+                      window.confirm(
+                        `Delete ${selectedNewsIds.size} selected ${selectedNewsIds.size === 1 ? "story" : "stories"}?`,
+                      )
+                    ) {
                       bulkDeleteMutation.mutate(Array.from(selectedNewsIds));
                     }
                   }}
