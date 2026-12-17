@@ -49,12 +49,12 @@ export function RawAnalysisData({ news, snapshots }: { news: NewsItem; snapshots
       }];
 
   return (
-    <section className="space-y-3 rounded-3xl border border-border/70 bg-muted/20 p-4">
+    <section className="min-w-0 max-w-full space-y-3 rounded-3xl border border-border/70 bg-muted/20 p-4">
       <div>
         <h3 className="flex items-center gap-2 font-semibold"><Database className="size-4 text-primary" /> Raw analysis data</h3>
         <p className="mt-1 text-xs text-muted-foreground">Captured metrics and the comment sample analyzed during each round.</p>
       </div>
-      <div className="overflow-x-auto rounded-2xl border bg-background">
+      <div className="w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border bg-background">
         <table className="w-full min-w-[850px] text-left text-xs">
           <thead className="border-b bg-muted/40 text-muted-foreground"><tr><th className="p-2">Round</th><th className="p-2">Captured</th><th className="p-2">Sentiment</th><th className="p-2">Positive</th><th className="p-2">Negative</th><th className="p-2">Neutral</th><th className="p-2">Risk</th><th className="p-2">Comments</th><th className="p-2">Reactions</th><th className="p-2">Views</th><th className="p-2">Shares</th></tr></thead>
           <tbody>{rows.map((row) => <tr key={row.key} className="border-b last:border-0"><td className="p-2">{row.round}</td><td className="p-2 whitespace-nowrap">{new Date(row.capturedAt).toLocaleString()}</td><td className="p-2 capitalize">{row.sentiment}</td><td className="p-2">{row.positive}%</td><td className="p-2">{row.negative}%</td><td className="p-2">{row.neutral}%</td><td className="p-2">{row.risk}/5</td><td className="p-2">{row.analyzedComments.toLocaleString()} / {row.platformComments.toLocaleString()}</td><td className="p-2">{row.reactions.toLocaleString()}</td><td className="p-2">{row.views.toLocaleString()}</td><td className="p-2">{row.shares.toLocaleString()}</td></tr>)}</tbody>

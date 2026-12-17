@@ -1078,7 +1078,7 @@ export default function NewsWorkspace() {
   const originFilter: "all" | "manual" | "rss" =
     requestedOrigin === "rss" || requestedOrigin === "manual" ? requestedOrigin : "all";
   const sourceFilter = requestedSource || "all";
-  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 });
+  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 50 });
   const [editorMode, setEditorMode] = useState<EditorMode>("create");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<NewsItem | null>(null);
@@ -1217,12 +1217,25 @@ export default function NewsWorkspace() {
   });
 
   const bulkDeleteMutation = useMutation({
-    mutationFn: async (ids: number[]) =>
-      insightFetch<{ deleted_count: number; failed: Array<{ id: number; message: string }> }>(
-        "/news/bulk-delete",
-        "POST",
-        { ids },
-      ),
+    mutationFn: async (ids: number[]) => {
+      const result = {
+        deleted_count: 0,
+        failed: [] as Array<{ id: number; message: string }>,
+      };
+
+      // The API accepts at most 100 IDs per request. Chunking also lets selections
+      // accumulated across pages be deleted in one action from the user's perspective.
+      for (let index = 0; index < ids.length; index += 100) {
+        const response = await insightFetch<{
+          deleted_count: number;
+          failed: Array<{ id: number; message: string }>;
+        }>("/news/bulk-delete", "POST", { ids: ids.slice(index, index + 100) });
+        result.deleted_count += response.deleted_count;
+        result.failed.push(...response.failed);
+      }
+
+      return result;
+    },
     onSuccess: async ({ deleted_count: deletedCount, failed }) => {
       setSelectedNewsIds(new Set());
       if (failed.length > 0) {
@@ -2359,10 +2372,27 @@ export default function NewsWorkspace() {
               </Table>
               {/* Pagination */}
               <div className="flex flex-col gap-4 border-t border-border/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm font-medium text-muted-foreground">
-                  Page {table.getState().pagination.pageIndex + 1} of{" "}
-                  {Math.max(table.getPageCount(), 1)}
-                </p>
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                  <p className="text-sm font-medium text-muted-foreground">
+                    Page {table.getState().pagination.pageIndex + 1} of{" "}
+                    {Math.max(table.getPageCount(), 1)}
+                  </p>
+                  <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                    Rows per page
+                    <select
+                      aria-label="Rows per page"
+                      value={table.getState().pagination.pageSize}
+                      onChange={(event) => table.setPageSize(Number(event.target.value))}
+                      className="h-9 rounded-xl border border-input bg-background px-3 pr-8 font-medium text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                    >
+                      {[10, 25, 50].map((pageSize) => (
+                        <option key={pageSize} value={pageSize}>
+                          {pageSize}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
                 <div className="flex items-center space-x-2">
                   <Button
                     variant="outline"
@@ -2886,9 +2916,9 @@ export default function NewsWorkspace() {
         open={Boolean(sentimentTarget)}
         onOpenChange={(open) => !open && setSentimentTarget(null)}
       >
-        <DialogContent className="sm:max-w-5xl p-6">
+        <DialogContent className="min-w-0 overflow-x-hidden p-4 sm:max-w-5xl sm:p-6">
           {sentimentTarget && (
-            <div className="flex flex-col gap-6">
+            <div className="flex min-w-0 flex-col gap-6">
               <DialogHeader className="shrink-0 pr-8">
                 <DialogTitle className="wrap-break-word leading-snug">
                   {sentimentTarget.title}
@@ -2898,7 +2928,7 @@ export default function NewsWorkspace() {
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="space-y-5">
+              <div className="min-w-0 space-y-5">
                 {sentimentTarget.status === "failed" ? (
                   <div className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex gap-3">
@@ -3061,8 +3091,8 @@ export default function NewsWorkspace() {
                   snapshots={snapshotsQuery.data?.data ?? []}
                 />
 
-                <div className="grid gap-4 lg:grid-cols-[1.35fr_0.85fr]">
-                  <div className="space-y-4">
+                <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]">
+                  <div className="min-w-0 space-y-4">
                     <div className="space-y-2">
                       <Label htmlFor="detail-title">Title</Label>
                       <Input
@@ -3200,7 +3230,7 @@ export default function NewsWorkspace() {
                     )}
                   </div>
 
-                  <div className="space-y-3 rounded-3xl border border-border/70 bg-muted/30 p-4">
+                  <div className="min-w-0 space-y-3 rounded-3xl border border-border/70 bg-muted/30 p-4">
                     <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
                       Record info
                     </p>
