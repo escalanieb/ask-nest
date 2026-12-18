@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, Brain, FileDown, Loader2, Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -36,6 +37,7 @@ export default function BundleComparisonReportDialog({
   const [report, setReport] = useState<StudioBundleComparisonReport | null>(null);
   const [reportId, setReportId] = useState("");
   const [loading, setLoading] = useState(false);
+  const [pdfLoading, setPdfLoading] = useState(false);
   const [generationStatus, setGenerationStatus] = useState<"queued" | "processing">("queued");
   const [error, setError] = useState("");
   const [selectedBundleSlugs, setSelectedBundleSlugs] = useState<string[]>([]);
@@ -108,6 +110,27 @@ export default function BundleComparisonReportDialog({
     document.body.classList.add(printingClass);
     window.addEventListener("afterprint", cleanup, { once: true });
     window.print();
+  };
+
+  const savePdf = async () => {
+    if (!reportId || pdfLoading) return;
+    setPdfLoading(true);
+    try {
+      const blob = await rssStudioApi.downloadComparisonReportPdf(reportId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `rss-bundle-report-${new Date().toISOString().slice(0, 10)}.pdf`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toast.info(
+        "PDF export is unavailable right now, so the browser print dialog was used instead.",
+      );
+      printReport();
+    } finally {
+      setPdfLoading(false);
+    }
   };
 
   return (
@@ -271,8 +294,13 @@ export default function BundleComparisonReportDialog({
               </div>
               <div className="flex flex-wrap gap-2 print:hidden">
                 <CopyTextReportControl buildText={(level) => bundleTextReport(report, level)} />
-                <Button variant="outline" onClick={printReport}>
-                  <FileDown className="mr-2 size-4" /> Save as PDF
+                <Button variant="outline" onClick={() => void savePdf()} disabled={pdfLoading}>
+                  {pdfLoading ? (
+                    <Loader2 className="mr-2 size-4 animate-spin" />
+                  ) : (
+                    <FileDown className="mr-2 size-4" />
+                  )}{" "}
+                  Save as PDF
                 </Button>
               </div>
             </header>

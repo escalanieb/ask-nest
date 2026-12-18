@@ -1,4 +1,4 @@
-import { apiFetch } from "./_fetch";
+import { apiFetch, apiRequest } from "./_fetch";
 import { downloadDatasetFile } from "./datasetApi";
 
 export type StudioSourceKind =
@@ -240,6 +240,15 @@ export const rssStudioApi = {
     apiFetch(
       `/rss/studio/reports/comparison/${encodeURIComponent(reportId)}/posts?${new URLSearchParams({ sort, page: String(page) })}`,
     ),
+
+  downloadComparisonReportPdf: async (reportId: string): Promise<Blob> => {
+    const response = await apiRequest(
+      `/rss/studio/reports/comparison/${encodeURIComponent(reportId)}.pdf`,
+      { headers: { Accept: "application/pdf" } },
+    );
+    if (!response.ok) throw new Error(`PDF export failed (${response.status}).`);
+    return response.blob();
+  },
 
   downloadReportExcel: (reportId: string): Promise<void> =>
     downloadDatasetFile(
