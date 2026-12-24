@@ -5,9 +5,9 @@ import type { WorkbookInspection } from "../../../services/api/datasetApi";
 export const inputClass =
   "mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-team focus:ring-2 focus:ring-team/20";
 export const secondaryClass =
-  "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0";
 export const primaryClass =
-  "inline-flex items-center justify-center gap-2 rounded-xl bg-team px-5 py-2.5 text-sm font-semibold text-team-foreground transition hover:bg-team-strong disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-team px-5 py-2.5 text-sm font-semibold text-team-foreground transition hover:bg-team-strong disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0";
 
 export default function ImportFileStep({
   file,
@@ -40,7 +40,7 @@ export default function ImportFileStep({
   return (
     <div className="space-y-6">
       <div
-        className="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-8 text-center transition data-[dragging=true]:border-team data-[dragging=true]:bg-team/5"
+        className="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-4 text-center transition data-[dragging=true]:border-team data-[dragging=true]:bg-team/5 sm:p-8"
         data-dragging={dragging}
         onDragOver={(e) => {
           e.preventDefault();
@@ -112,7 +112,7 @@ export default function ImportFileStep({
       )}
       {inspection && (
         <>
-          <div className="grid gap-4 sm:grid-cols-[1fr_140px_auto]">
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,140px)_auto]">
             <label className="text-sm font-medium text-slate-700">
               Worksheet
               <select
@@ -153,7 +153,7 @@ export default function ImportFileStep({
             We suggested a header from the first 50 rows. Check the preview; change the row number
             if the column names look wrong.
           </p>
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <div role="region" aria-label="Scrollable spreadsheet preview" tabIndex={0} className="relative min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-slate-200">
             <table className="w-full text-left text-xs">
               <caption className="sr-only">First five rows from the selected worksheet</caption>
               <thead className="bg-slate-50">

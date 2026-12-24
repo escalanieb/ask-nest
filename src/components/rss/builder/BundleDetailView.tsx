@@ -315,7 +315,7 @@ export default function BundleDetailView({ bundle, sources, isAdmin, onBack, onD
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Top Header + Sub-tabs */}
       <div className="border-b border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-3.5 pb-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3 pb-2 sm:gap-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <Button type="button" variant="ghost" size="sm" onClick={onBack}>
               <ArrowLeft className="mr-1 size-3.5" />
@@ -381,7 +381,7 @@ export default function BundleDetailView({ bundle, sources, isAdmin, onBack, onD
         </div>
 
         {/* Overview | Filters Sub-tabs */}
-        <div className="flex items-center gap-6 px-6" role="tablist" aria-label="Bundle views">
+        <div className="flex flex-wrap items-center gap-x-3 px-3 sm:gap-x-6 sm:px-6" role="tablist" aria-label="Bundle views">
           <button
             type="button"
             role="tab"
@@ -418,8 +418,8 @@ export default function BundleDetailView({ bundle, sources, isAdmin, onBack, onD
 
       {/* Tab Content */}
       {activeTab === "overview" ? (
-        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-6">
-          <div className="mx-auto flex max-w-6xl flex-col gap-6 lg:flex-row lg:items-start">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-3 sm:p-6">
+          <div className="mx-auto flex max-w-6xl flex-col gap-4 xl:flex-row xl:items-start">
             {/* Left/Main Column: Bundle URL Bar + Article Feed List */}
             <div className="min-w-0 flex-1 space-y-5">
               {/* Prominent Bundle URL Bar */}
@@ -501,7 +501,7 @@ export default function BundleDetailView({ bundle, sources, isAdmin, onBack, onD
             </div>
 
             {/* Right Sidebar (lg:w-80) */}
-            <aside className="w-full shrink-0 space-y-4 lg:w-80">
+            <aside className="w-full min-w-0 shrink-0 space-y-4 xl:w-80">
               {/* Settings Card */}
               <section
                 aria-label="Bundle settings"

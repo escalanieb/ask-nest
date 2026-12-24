@@ -15,7 +15,9 @@ export default function AscMessage({ message, streaming = false }: Props) {
     <article
       className={`flex animate-[asc-msg-in_180ms_ease-out] ${isUser ? "justify-end" : "justify-start"}`}
     >
-      <div className={`max-w-[82%] ${isUser ? "items-end" : "items-start"}`}>
+      <div
+        className={`min-w-0 max-w-full [overflow-wrap:anywhere] sm:max-w-[82%] ${isUser ? "items-end" : "items-start"}`}
+      >
         <div
           className={
             isUser
@@ -30,6 +32,16 @@ export default function AscMessage({ message, streaming = false }: Props) {
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 components={{
+                  table: ({ children }) => (
+                    <div
+                      role="region"
+                      aria-label="Scrollable message table"
+                      tabIndex={0}
+                      className="relative max-w-full overflow-x-auto overscroll-x-contain"
+                    >
+                      <table>{children}</table>
+                    </div>
+                  ),
                   a: ({ children, ...props }) => (
                     <a {...props} target="_blank" rel="noreferrer" className="text-team underline">
                       {children}

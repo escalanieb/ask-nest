@@ -1,6 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowRight, CheckCircle2, ChevronDown, Clock3, Plus, Radio, RefreshCw, ShieldCheck, Zap } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  Clock3,
+  Plus,
+  Radio,
+  RefreshCw,
+  ShieldCheck,
+  Zap,
+} from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
 import {
@@ -15,15 +25,21 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  AnalysisFocusFields,
-} from "@/components/insight/AnalysisFocusFields";
+import { AnalysisFocusFields } from "@/components/insight/AnalysisFocusFields";
 import {
   DEFAULT_ANALYSIS_CONTEXT,
   DEFAULT_ANALYSIS_SUBJECT,
 } from "@/components/insight/analysisFocusTemplates";
 import RssFeedFormDialog from "../../components/rss/RssFeedFormDialog";
 import RssFeedBuilder from "../../components/rss/builder/RssFeedBuilder";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useAuthStore } from "../../stores/useAuthStore";
 import {
   useRssEngineStatus,
@@ -74,7 +90,13 @@ function TrackingRemaining({ endsAt }: { endsAt?: string | null }) {
   const days = Math.floor(minutes / 1440);
   const hours = Math.floor((minutes % 1440) / 60);
   const remainder = minutes % 60;
-  return <>{days > 0 ? `${days}d ` : ""}{hours > 0 ? `${hours}h ` : ""}{remainder}m remaining</>;
+  return (
+    <>
+      {days > 0 ? `${days}d ` : ""}
+      {hours > 0 ? `${hours}h ` : ""}
+      {remainder}m remaining
+    </>
+  );
 }
 
 export default function RssPage() {
@@ -105,9 +127,8 @@ export default function RssPage() {
   });
   const automations = automationQuery.data?.data ?? [];
   const requestedAutomation = Number(params.get("automation"));
-  const automation = automations.find((item) => item.id === requestedAutomation)
-    ?? automations[0]
-    ?? null;
+  const automation =
+    automations.find((item) => item.id === requestedAutomation) ?? automations[0] ?? null;
   const saveAutomation = useMutation({
     mutationFn: (input: RssAutomationInput) => {
       if (!automation) throw new Error("Automation configuration is not available.");
@@ -134,13 +155,20 @@ export default function RssPage() {
   const select = (feed: RssFeed | null) => {
     setParams(feed ? { feed: String(feed.id) } : {}, { replace: true });
     setVisible(PAGE_SIZE);
+    setFeedPickerOpen(false);
+    setReaderOpen(false);
   };
 
   const [query, setQuery] = useState("");
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<RssFeed | undefined>();
-  const [menuFor, setMenuFor] = useState<number | null>(null);
+  const [feedPickerOpen, setFeedPickerOpen] = useState(false);
+  const [readerOpen, setReaderOpen] = useState(false);
+  const desktop = useMediaQuery("(min-width: 80rem)");
+  const feedsTrigger = useRef<HTMLButtonElement>(null);
+  const articleTrigger = useRef<HTMLButtonElement | null>(null);
+  const readerBack = useRef<HTMLButtonElement>(null);
   const [deleting, setDeleting] = useState<RssFeed | null>(null);
   const [actionError, setActionError] = useState("");
 
@@ -162,11 +190,10 @@ export default function RssPage() {
   const openForm = (feed?: RssFeed) => {
     setEditing(feed);
     setFormOpen(true);
-    setMenuFor(null);
+    setFeedPickerOpen(false);
   };
 
   const togglePaused = (feed: RssFeed) => {
-    setMenuFor(null);
     setActionError("");
     update.mutate(
       { id: feed.id, active: !feed.active },
@@ -193,7 +220,6 @@ export default function RssPage() {
   };
 
   const forceScrape = (feed: RssFeed) => {
-    setMenuFor(null);
     setActionError("");
     refreshFeed.mutate(feed.id, {
       onSuccess: (res) => {
@@ -209,11 +235,90 @@ export default function RssPage() {
     });
   };
 
+  const feedSelector = (
+    <>
+      <FeedButton
+        label="All feeds"
+        detail={`${activeFeeds.length} active`}
+        selected={!selected}
+        onClick={() => select(null)}
+      />
+      <div className="my-2 h-px bg-slate-100" aria-hidden="true" />
+
+      {feedsQuery.isLoading && <p className="px-3 py-2 text-sm text-slate-400">Loading…</p>}
+      {feedsQuery.isError && (
+        <p role="alert" className="px-3 py-2 text-sm text-red-700">
+          {rssErrorMessage(feedsQuery.error)}
+        </p>
+      )}
+
+      {/* grid-cols-1 is minmax(0, 1fr): long names can't stretch the list past the sidebar. */}
+      <ul className="grid min-w-0 grid-cols-1 gap-0.5">
+        {feeds.map((feed) => (
+          <li key={feed.id} className="relative min-w-0">
+            <FeedButton
+              label={feed.name}
+              detail={[
+                feed.active ? feed.category : "Paused",
+                // Admins see why some feeds have no ⋯ menu: another team owns them.
+                isAdmin && !feed.can_manage ? "Shared · view only" : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              muted={!feed.active}
+              selected={selected?.id === feed.id}
+              onClick={() => select(feed)}
+              padRight={feed.can_manage}
+            />
+            {feed.can_manage && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label={`Manage ${feed.name}`}
+                  className="absolute right-1 top-1 flex size-[44px] items-center justify-center rounded-full text-lg text-slate-500 hover:bg-slate-200 hover:text-slate-900 xl:right-1.5 xl:top-2 xl:size-7"
+                >
+                  <span aria-hidden="true">⋯</span>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-40">
+                  <DropdownMenuItem onClick={() => openForm(feed)}>Edit</DropdownMenuItem>
+                  {feed.url.includes("/report/rss/") && (
+                    <DropdownMenuItem onClick={() => forceScrape(feed)}>
+                      Force scrape
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem onClick={() => togglePaused(feed)}>
+                    {feed.active ? "Pause" : "Resume"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => {
+                      setActionError("");
+                      setFeedPickerOpen(false);
+                      setDeleting(feed);
+                    }}
+                  >
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {actionError && (
+        <p role="alert" className="mt-3 px-3 text-sm text-red-700">
+          {actionError}
+        </p>
+      )}
+    </>
+  );
+  const showReader = readerOpen && current !== null;
+
   return (
-    <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-50">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-slate-50">
       <Toaster position="top-right" richColors />
-      <header className="shrink-0 border-b border-slate-200 bg-white px-6 pt-4">
-        <div className="flex items-start justify-between gap-4">
+      <header className="shrink-0 border-b border-slate-200 bg-white px-3 pt-2 sm:px-6 sm:pt-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-xl font-semibold tracking-tight text-slate-900">RSS Feeds</h1>
@@ -228,17 +333,22 @@ export default function RssPage() {
                     }`}
                     aria-hidden="true"
                   />
-                  Self-Hosted RSS · {engineStatus.source_count} sources · {engineStatus.bundle_count} bundles
+                  Self-Hosted RSS · {engineStatus.source_count} sources ·{" "}
+                  {engineStatus.bundle_count} bundles
                 </span>
               )}
             </div>
-            <p className="text-sm text-slate-500">
+            <p className="hidden text-sm text-slate-500 sm:block">
               Read incoming articles and monitor automatic INSIGHT analysis.
             </p>
           </div>
           {isAdmin && view === "articles" && (
-            <div className="flex shrink-0 items-center gap-2">
-              <Button variant="outline" disabled={syncBundles.isPending} onClick={handleSyncBundles}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                disabled={syncBundles.isPending}
+                onClick={handleSyncBundles}
+              >
                 <RefreshCw
                   className={`mr-1.5 size-3.5 ${syncBundles.isPending ? "animate-spin" : ""}`}
                 />
@@ -248,7 +358,7 @@ export default function RssPage() {
             </div>
           )}
         </div>
-        <nav aria-label="RSS views" className="mt-4 flex gap-6">
+        <nav aria-label="RSS views" className="mt-1 flex flex-wrap gap-x-3 sm:mt-4 sm:gap-x-6">
           <RssViewTab active={view === "articles"} onClick={() => setParams({}, { replace: true })}>
             Articles
           </RssViewTab>
@@ -278,202 +388,180 @@ export default function RssPage() {
           automations={automations}
           automation={automation}
           signedIn={insightSignedIn}
-          accessError={insightSessionQuery.error instanceof Error ? insightSessionQuery.error.message : ""}
-          saving={saveAutomation.isPending || createAutomation.isPending || removeAutomation.isPending}
-          saveError={
-            [saveAutomation.error, createAutomation.error, removeAutomation.error]
-              .find((error) => error instanceof Error)?.message ?? ""
+          accessError={
+            insightSessionQuery.error instanceof Error ? insightSessionQuery.error.message : ""
           }
-          onSelect={(id) => setParams({ view: "analysis", automation: String(id) }, { replace: true })}
-          onCreate={(candidate) => createAutomation.mutate({
-            name: `${candidate.name} analysis`,
-            feed_url: candidate.url,
-            source: candidate.name,
-          })}
+          saving={
+            saveAutomation.isPending || createAutomation.isPending || removeAutomation.isPending
+          }
+          saveError={
+            [saveAutomation.error, createAutomation.error, removeAutomation.error].find(
+              (error) => error instanceof Error,
+            )?.message ?? ""
+          }
+          onSelect={(id) =>
+            setParams({ view: "analysis", automation: String(id) }, { replace: true })
+          }
+          onCreate={(candidate) =>
+            createAutomation.mutate({
+              name: `${candidate.name} analysis`,
+              feed_url: candidate.url,
+              source: candidate.name,
+            })
+          }
           onRemove={(id) => removeAutomation.mutate(id)}
           onSave={(input) => saveAutomation.mutate(input)}
         />
       ) : (
-      <div className="flex min-h-0 flex-1">
-        {/* Feed list */}
-        <aside
-          aria-label="Feeds"
-          className="flex w-60 shrink-0 flex-col overflow-x-hidden xl:w-72 overflow-y-auto border-r border-slate-200 bg-white p-3"
-        >
-          <FeedButton
-            label="All feeds"
-            detail={`${activeFeeds.length} active`}
-            selected={!selected}
-            onClick={() => select(null)}
-          />
-          <div className="my-2 h-px bg-slate-100" aria-hidden="true" />
-
-          {feedsQuery.isLoading && <p className="px-3 py-2 text-sm text-slate-400">Loading…</p>}
-          {feedsQuery.isError && (
-            <p role="alert" className="px-3 py-2 text-sm text-red-700">
-              {rssErrorMessage(feedsQuery.error)}
-            </p>
-          )}
-
-          {/* grid-cols-1 is minmax(0, 1fr): long names can't stretch the list past the sidebar. */}
-          <ul className="grid min-w-0 grid-cols-1 gap-0.5">
-            {feeds.map((feed) => (
-              <li key={feed.id} className="relative min-w-0">
-                <FeedButton
-                  label={feed.name}
-                  detail={[
-                    feed.active ? feed.category : "Paused",
-                    // Admins see why some feeds have no ⋯ menu: another team owns them.
-                    isAdmin && !feed.can_manage ? "Shared · view only" : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  muted={!feed.active}
-                  selected={selected?.id === feed.id}
-                  onClick={() => select(feed)}
-                  padRight={feed.can_manage}
-                />
-                {feed.can_manage && (
-                  <>
-                    <button
-                      type="button"
-                      aria-label={`Manage ${feed.name}`}
-                      title="Edit, pause or delete"
-                      aria-haspopup="menu"
-                      aria-expanded={menuFor === feed.id}
-                      onClick={() => setMenuFor(menuFor === feed.id ? null : feed.id)}
-                      className="absolute right-1.5 top-2 flex h-7 w-7 items-center justify-center rounded-full text-lg leading-none text-slate-500 hover:bg-slate-200 hover:text-slate-900"
-                    >
-                      <span aria-hidden="true">⋯</span>
-                    </button>
-                    {menuFor === feed.id && (
-                      <>
-                        <button
-                          type="button"
-                          aria-label="Close menu"
-                          className="fixed inset-0 z-10 cursor-default"
-                          onClick={() => setMenuFor(null)}
-                        />
-                        <div
-                          role="menu"
-                          className="absolute right-1.5 top-full z-20 w-36 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg"
-                        >
-                          <MenuItem onClick={() => openForm(feed)}>Edit</MenuItem>
-                          {feed.url.includes("/report/rss/") && (
-                            <MenuItem onClick={() => forceScrape(feed)}>Force scrape</MenuItem>
-                          )}
-                          <MenuItem onClick={() => togglePaused(feed)}>
-                            {feed.active ? "Pause" : "Resume"}
-                          </MenuItem>
-                          <MenuItem
-                            danger
-                            onClick={() => {
-                              setMenuFor(null);
-                              setActionError("");
-                              setDeleting(feed);
-                            }}
-                          >
-                            Delete
-                          </MenuItem>
-                        </div>
-                      </>
-                    )}
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-
-          {actionError && (
-            <p role="alert" className="mt-3 px-3 text-sm text-red-700">
-              {actionError}
-            </p>
-          )}
-        </aside>
-
-        {/* Articles */}
-        <section aria-label="Articles" className="flex min-w-0 flex-1 flex-col">
-          <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white/70 px-6 py-3">
-            <Input
-              type="search"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setVisible(PAGE_SIZE);
-              }}
-              placeholder="Search articles"
-              aria-label="Search articles"
-              className="max-w-sm"
-            />
-            <span className="text-sm text-slate-500">
-              {loading ? "Loading…" : `${items.length} article${items.length === 1 ? "" : "s"}`}
-            </span>
-            <span className="ml-auto text-xs text-slate-400">
-              {newest > 0 && `Updated ${timeAgo(new Date(newest).toISOString())}`}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={fetchIds.length === 0 || fetching}
-              onClick={() => itemQueries.forEach((q) => void q.refetch())}
+        <div className="flex min-h-0 flex-1">
+          {desktop ? (
+            <aside
+              aria-label="Feeds"
+              className="w-72 shrink-0 overflow-x-hidden overflow-y-auto border-r border-slate-200 bg-white p-3"
             >
-              {fetching ? "Refreshing…" : "↻ Refresh"}
-            </Button>
-          </div>
+              {feedSelector}
+            </aside>
+          ) : (
+            <Dialog open={feedPickerOpen} onOpenChange={setFeedPickerOpen}>
+              <DialogContent finalFocus={feedsTrigger} className="flex flex-col gap-3">
+                <DialogTitle className="min-h-8 pr-12 pt-2">Choose a feed</DialogTitle>
+                <div className="min-h-0 min-w-0 overflow-y-auto">{feedSelector}</div>
+              </DialogContent>
+            </Dialog>
+          )}
 
-          <div className="flex min-h-0 flex-1">
-            {/* Middle: the open article on top, numbers below */}
-            <div className="flex min-w-0 flex-1 flex-col gap-4 p-5">
-              <ReaderPanel item={current} showFeed={!selected} />
-              <NumbersPanel items={items} loading={loading} asOf={newest} />
-            </div>
-
-            {/* Right: article list */}
-            <div className="grid w-80 shrink-0 grid-cols-1 content-start gap-3 overflow-x-hidden overflow-y-auto border-l border-slate-200 p-4 xl:w-104">
-              {failedNames.length > 0 && (
-                <p
-                  role="alert"
-                  className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
-                >
-                  Couldn't load {failedNames.join(", ")}. Try refreshing later.
-                </p>
-              )}
-
-              <EmptyState
-                hasFeeds={feeds.length > 0}
-                feedsLoading={feedsQuery.isLoading}
-                selected={selected}
-                activeCount={activeFeeds.length}
-                loading={loading}
-                itemCount={items.length}
-                searching={query.trim() !== ""}
-                isAdmin={isAdmin}
-                onAdd={() => openForm()}
+          {/* Articles */}
+          <section
+            aria-label="Articles"
+            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto xl:overflow-hidden"
+          >
+            <div
+              className={`${showReader ? "hidden xl:flex" : "flex"} shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white/70 px-3 py-2 xl:gap-3 xl:px-6 xl:py-3`}
+            >
+              <Button
+                ref={feedsTrigger}
+                variant="outline"
+                aria-haspopup="dialog"
+                aria-expanded={feedPickerOpen}
+                onClick={() => setFeedPickerOpen(true)}
+                className="min-h-[44px] min-w-0 max-w-full xl:hidden"
+              >
+                <span className="truncate">{selected?.name ?? "All feeds"}</span>
+                <ChevronDown aria-hidden="true" />
+              </Button>
+              <Input
+                type="search"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setVisible(PAGE_SIZE);
+                }}
+                placeholder="Search articles"
+                aria-label="Search articles"
+                className="order-first min-w-0 basis-full xl:order-none xl:max-w-sm xl:basis-auto xl:flex-1"
               />
-
-              {items.slice(0, visible).map((item) => (
-                <ArticleCard
-                  key={item.link}
-                  item={item}
-                  showSource={!selected}
-                  open={item.link === current?.link}
-                  onOpen={() => setOpenLink(item.link)}
-                />
-              ))}
-
-              {items.length > visible && (
-                <Button
-                  variant="outline"
-                  className="mx-auto mt-2"
-                  onClick={() => setVisible((v) => v + PAGE_SIZE)}
-                >
-                  Show more
-                </Button>
-              )}
+              <span className="text-sm text-slate-500">
+                {loading ? "Loading…" : `${items.length} article${items.length === 1 ? "" : "s"}`}
+              </span>
+              <span className="ml-auto hidden text-xs text-slate-400 sm:inline">
+                {newest > 0 && `Updated ${timeAgo(new Date(newest).toISOString())}`}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={fetchIds.length === 0 || fetching}
+                onClick={() => itemQueries.forEach((q) => void q.refetch())}
+              >
+                {fetching ? "Refreshing…" : "↻ Refresh"}
+              </Button>
             </div>
-          </div>
-        </section>
-      </div>
+
+            <div className="flex min-h-0 min-w-0 flex-1">
+              {/* Middle: the open article on top, numbers below */}
+              <div
+                className={`${showReader ? "flex" : "hidden xl:flex"} min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-3 xl:gap-4 xl:overflow-hidden xl:p-5`}
+              >
+                <button
+                  ref={readerBack}
+                  type="button"
+                  onClick={() => {
+                    setReaderOpen(false);
+                    requestAnimationFrame(() =>
+                      articleTrigger.current?.focus({ preventScroll: true }),
+                    );
+                  }}
+                  className="min-h-[44px] shrink-0 self-start rounded-lg px-2 text-sm font-semibold text-team xl:hidden"
+                >
+                  Back to articles
+                </button>
+                <ReaderPanel item={current} showFeed={!selected} />
+                {desktop ? (
+                  <NumbersPanel items={items} loading={loading} asOf={newest} />
+                ) : (
+                  <details className="shrink-0 rounded-xl border border-slate-200 bg-white">
+                    <summary className="min-h-[44px] cursor-pointer px-3 py-3 text-sm font-semibold text-slate-700">
+                      Article statistics
+                    </summary>
+                    <NumbersPanel items={items} loading={loading} asOf={newest} />
+                  </details>
+                )}
+              </div>
+
+              {/* Right: article list */}
+              <div
+                aria-label="Article list"
+                role="region"
+                className={`${showReader ? "hidden xl:grid" : "grid"} min-h-0 min-w-0 flex-1 grid-cols-1 content-start gap-3 overflow-x-hidden overflow-y-auto p-3 xl:w-104 xl:flex-none xl:border-l xl:border-slate-200 xl:p-4`}
+              >
+                {failedNames.length > 0 && (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+                  >
+                    Couldn't load {failedNames.join(", ")}. Try refreshing later.
+                  </p>
+                )}
+
+                <EmptyState
+                  hasFeeds={feeds.length > 0}
+                  feedsLoading={feedsQuery.isLoading}
+                  selected={selected}
+                  activeCount={activeFeeds.length}
+                  loading={loading}
+                  itemCount={items.length}
+                  searching={query.trim() !== ""}
+                  isAdmin={isAdmin}
+                  onAdd={() => openForm()}
+                />
+
+                {items.slice(0, visible).map((item) => (
+                  <ArticleCard
+                    key={item.link}
+                    item={item}
+                    showSource={!selected}
+                    open={item.link === current?.link}
+                    onOpen={(trigger) => {
+                      articleTrigger.current = trigger;
+                      setOpenLink(item.link);
+                      setReaderOpen(true);
+                      if (!desktop) requestAnimationFrame(() => readerBack.current?.focus());
+                    }}
+                  />
+                ))}
+
+                {items.length > visible && (
+                  <Button
+                    variant="outline"
+                    className="mx-auto mt-2"
+                    onClick={() => setVisible((v) => v + PAGE_SIZE)}
+                  >
+                    Show more
+                  </Button>
+                )}
+              </div>
+            </div>
+          </section>
+        </div>
       )}
 
       <RssFeedFormDialog
@@ -535,7 +623,7 @@ function RssViewTab({ active, onClick, children }: {
       type="button"
       aria-current={active ? "page" : undefined}
       onClick={onClick}
-      className={`border-b-2 pb-3 text-sm font-medium transition ${
+      className={`min-h-[44px] border-b-2 text-sm font-medium transition xl:min-h-0 xl:pb-3 ${
         active
           ? "border-team text-slate-950"
           : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
@@ -750,7 +838,7 @@ function AutomaticAnalysisPanel({
 
   if (!automation) {
     return (
-      <div className="min-h-0 flex-1 overflow-y-auto p-6">
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6">
         <div className="mx-auto max-w-6xl space-y-6">
           {manager}
           <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center">
@@ -765,7 +853,7 @@ function AutomaticAnalysisPanel({
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto p-6">
+    <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6">
       <div className="mx-auto max-w-6xl space-y-6">
         {manager}
         <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -859,7 +947,7 @@ function AutomaticAnalysisPanel({
               </div>
 
               {hasComprehensive && (
-                <div className="mt-6 grid gap-5 border-t border-slate-100 pt-6 lg:grid-cols-[14rem_1fr]">
+                <div className="mt-6 grid gap-5 border-t border-slate-100 pt-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
                   <label className="text-sm font-medium text-slate-700">
                     Tracking duration
                     <div className="mt-2 flex items-center gap-2">
@@ -900,7 +988,7 @@ function AutomaticAnalysisPanel({
                 </div>
               )}
 
-              <div className="mt-6 flex items-center justify-end gap-3 border-t border-slate-100 pt-5">
+              <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-5">
                 {saveError && <p className="mr-auto text-sm text-red-700">{saveError}</p>}
                 <Button
                   variant="outline"
@@ -923,7 +1011,7 @@ function AutomaticAnalysisPanel({
         </section>
 
         <section>
-          <div className="mb-3 flex items-end justify-between gap-4">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-slate-900">Processing pipeline</h2>
               <p className="text-sm text-slate-500">One INSIGHT story is updated throughout the pipeline.</p>
@@ -1076,27 +1164,6 @@ function FeedButton({
   );
 }
 
-function MenuItem({
-  children,
-  danger,
-  onClick,
-}: {
-  children: React.ReactNode;
-  danger?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      role="menuitem"
-      type="button"
-      onClick={onClick}
-      className={`block w-full px-3 py-1.5 text-left ${danger ? "text-red-700 hover:bg-red-50" : "text-slate-700 hover:bg-slate-100"}`}
-    >
-      {children}
-    </button>
-  );
-}
-
 function EmptyState(props: {
   hasFeeds: boolean;
   feedsLoading: boolean;
@@ -1143,7 +1210,7 @@ function ArticleCard({
   item: ReaderItem;
   showSource: boolean;
   open: boolean;
-  onOpen: () => void;
+  onOpen: (trigger: HTMLButtonElement) => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const image = imageFailed ? null : safeImage(item);
@@ -1154,7 +1221,7 @@ function ArticleCard({
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={(event) => onOpen(event.currentTarget)}
       aria-current={open ? "true" : undefined}
       className={[
         "flex w-full min-w-0 gap-3 rounded-xl border bg-white p-3 text-left shadow-sm transition",
@@ -1170,7 +1237,7 @@ function ArticleCard({
           loading="lazy"
           referrerPolicy="no-referrer"
           onError={() => setImageFailed(true)}
-          className="h-16 w-20 shrink-0 rounded-lg object-cover"
+          className="h-14 w-16 shrink-0 rounded-lg object-cover sm:h-16 sm:w-20"
         />
       )}
       <span className="min-w-0 flex-1">
@@ -1217,10 +1284,10 @@ function ReaderPanel({ item, showFeed }: { item: ReaderItem | null; showFeed: bo
   return (
     <section
       aria-label="News"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+      className="flex min-h-0 min-w-0 shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:flex-1"
     >
       {/* key resets scroll to the top when another article opens */}
-      <div key={item.link} className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+      <div key={item.link} className="min-h-0 min-w-0 px-3 py-4 [overflow-wrap:anywhere] xl:flex-1 xl:overflow-y-auto xl:px-6 xl:py-5">
         <p className="text-xs font-medium text-slate-500">
           {meta.join(" · ")}
           {published && !Number.isNaN(published.getTime()) && (
@@ -1251,12 +1318,12 @@ function ReaderPanel({ item, showFeed }: { item: ReaderItem | null; showFeed: bo
         )}
       </div>
       {href && (
-        <div className="flex shrink-0 items-center gap-2 border-t border-slate-100 px-6 py-3">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-100 px-3 py-3 xl:px-6">
           <a
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-full bg-team px-4 py-1.5 text-sm font-medium text-team-foreground hover:bg-team-strong"
+            className="inline-flex min-h-[44px] items-center rounded-full bg-team px-3 py-1.5 text-sm font-medium text-team-foreground xl:min-h-0 xl:px-4 hover:bg-team-strong"
           >
             Open original post ↗
           </a>
@@ -1300,7 +1367,7 @@ function NumbersPanel({
   return (
     <section
       aria-label="Numbers"
-      className="grid h-60 shrink-0 grid-cols-2 gap-6 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm"
+      className="grid shrink-0 grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white px-3 py-4 shadow-sm sm:grid-cols-2 xl:h-60 xl:gap-6 xl:px-5"
     >
       {/* Top outlets */}
       <div className="flex min-w-0 flex-col">
@@ -1347,7 +1414,7 @@ function NumbersPanel({
             {loading ? "Loading…" : "No articles yet."}
           </p>
         ) : (
-          <div className="relative mt-3 flex min-h-0 flex-1 flex-col">
+          <div className="relative mt-3 flex min-h-32 flex-1 flex-col xl:min-h-0">
             {tip && (
               <div className="pointer-events-none absolute -top-1 right-0 z-10 rounded-md bg-slate-900 px-2 py-1 text-[11px] text-white shadow">
                 {hourLabel(tip.start)}–{hourLabel(tip.start + 3_600_000)} · {tip.count} post

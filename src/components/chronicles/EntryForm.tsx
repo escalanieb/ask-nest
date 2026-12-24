@@ -84,7 +84,7 @@ export default function EntryForm({
 
   return (
     <form id="entry-form" className="flex min-h-0 flex-1 flex-col" onSubmit={save}>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4 sm:px-6 sm:py-5">
         <FormError>{error}</FormError>
 
         <SectionTitle title="Basics" hint="When it happened and what it is called." />
@@ -234,7 +234,7 @@ export default function EntryForm({
           Featured entry
         </label>
       </div>
-      <div className="flex justify-end gap-2 border-t border-slate-200 px-6 py-4">
+      <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200 px-3 py-3 sm:px-6 sm:py-4">
         <Button variant="outline" type="button" onClick={onCancel}>
           Cancel
         </Button>
@@ -262,7 +262,7 @@ function ObjectRows({
   const update = (index: number, key: string, value: string) =>
     onChange(values.map((r, j) => (index === j ? { ...r, [key]: value } : r)));
   return (
-    <fieldset className="flex flex-col gap-3 rounded-2xl border border-slate-200 p-4">
+    <fieldset className="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 p-3 sm:p-4">
       <legend className="px-1 text-sm font-medium text-slate-700">{title}</legend>
       {values.map((row, index) => (
         <div

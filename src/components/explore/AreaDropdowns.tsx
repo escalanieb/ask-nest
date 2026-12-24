@@ -58,7 +58,7 @@ export default function AreaDropdowns({
   const levels = areaLevels.slice(0, areaLevels.indexOf(maxLevel) + 1);
 
   return (
-    <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 xl:grid-cols-4">
       {levels.map((level) => {
         const query = queries[level];
         const options =
@@ -81,7 +81,7 @@ export default function AreaDropdowns({
                 onChange={(event) =>
                   onChange(selectArea(area, level, event.target.value || null), level)
                 }
-                className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-sm disabled:bg-slate-50 disabled:text-slate-500"
+                className="mt-1 block min-h-[44px] w-full min-w-0 rounded-md xl:min-h-0 border border-slate-300 bg-white px-2 py-2 text-sm disabled:bg-slate-50 disabled:text-slate-500"
               >
                 <option value="">
                   {query.isLoading

@@ -36,16 +36,19 @@ export default function AppSidebar() {
   const visible = NAV_ITEMS;
 
   return (
-    <nav className="flex h-screen w-14 shrink-0 flex-col items-center border-r border-slate-800 bg-slate-900 py-3 z-50">
+    <nav
+      aria-label="App navigation"
+      className="z-40 flex shrink-0 items-center gap-2 border-b border-slate-800 bg-slate-900 px-3 lg:w-14 lg:flex-col lg:gap-0 lg:border-r lg:border-b-0 lg:px-0 lg:py-3"
+    >
       {/* Logo */}
-      <div className="mb-4 flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-800 lg:mb-4">
         <NestLogo width={28} />
       </div>
 
-      <div className="my-2 h-px w-8 bg-slate-700" />
+      <div aria-hidden="true" className="my-2 hidden h-px w-8 bg-slate-700 lg:block" />
 
       {/* Nav items */}
-      <div className="flex flex-1 flex-col items-center gap-1 pt-1">
+      <div className="flex flex-1 items-center gap-1 lg:flex-col lg:pt-1">
         {visible.map((item) => {
           const isActive = item.end
             ? location.pathname === item.to
@@ -57,18 +60,16 @@ export default function AppSidebar() {
               to={item.to}
               end={item.end}
               title={item.label}
+              aria-label={item.label}
               className={[
-                "group relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors",
+                "group relative flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold transition-colors lg:h-10 lg:min-h-0 lg:w-10 lg:px-0",
                 isActive
                   ? "bg-team text-team-foreground"
                   : "text-slate-400 hover:bg-slate-800 hover:text-white",
               ].join(" ")}
             >
               {item.icon}
-              {/* Tooltip */}
-              <span className="pointer-events-none absolute left-full ml-3 whitespace-nowrap rounded-md bg-slate-800 px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 z-[9999]">
-                {item.label}
-              </span>
+              <span className="lg:hidden">{item.label}</span>
             </NavLink>
           );
         })}
@@ -76,14 +77,14 @@ export default function AppSidebar() {
 
       {/* Logout */}
       <button
+        type="button"
         onClick={logout}
         title="Logout"
-        className="group relative flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-800 hover:text-red-400"
+        aria-label="Logout"
+        className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-slate-300 transition-colors hover:bg-slate-800 hover:text-red-400 lg:h-10 lg:min-h-0 lg:w-10 lg:px-0 lg:text-slate-500"
       >
         <LogoutIcon />
-        <span className="pointer-events-none absolute left-full ml-3 whitespace-nowrap rounded-md bg-slate-800 px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 z-[9999]">
-          Logout
-        </span>
+        <span className="lg:hidden">Logout</span>
       </button>
     </nav>
   );

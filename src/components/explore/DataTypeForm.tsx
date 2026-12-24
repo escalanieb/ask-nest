@@ -327,7 +327,7 @@ export default function DataTypeForm({ dataset, onBack, onSaved, onDeleted }: Pr
               onChange={(event) => setConfirmation(event.target.value)}
             />
           </label>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <button
               type="submit"
               disabled={busy || confirmation !== dataset.name}

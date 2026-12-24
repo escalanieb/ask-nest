@@ -211,7 +211,7 @@ export default function DatasetRecordsPanel() {
       </div>
 
       {/* Table */}
-      <div className="flex-1 overflow-auto">
+      <div role="region" aria-label="Scrollable results" tabIndex={0} className="relative min-h-0 min-w-0 flex-1 overflow-auto overscroll-x-contain">
         {isLoading ? (
           <div className="flex items-center justify-center h-20 text-slate-400 text-xs gap-2">
             <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">

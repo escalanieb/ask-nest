@@ -82,7 +82,7 @@ function FilterField({
   return (
     <fieldset className="text-xs text-slate-700">
       <legend className="mb-1">{def.label}</legend>
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 min-[400px]:flex-row">
         {(["min", "max"] as const).map((bound) => (
           <label key={bound} className="min-w-0 flex-1">
             {bound === "min" ? "From" : "To"}

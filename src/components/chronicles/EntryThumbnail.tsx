@@ -62,7 +62,7 @@ export default function EntryThumbnail({
     <>
       <Button
         variant="ghost"
-        className="relative h-10 w-14 overflow-hidden rounded-md border border-slate-200 p-0"
+        className="relative min-h-[44px] w-14 overflow-hidden sm:min-h-10 rounded-md border border-slate-200 p-0"
         disabled={!loaded}
         aria-label={`Preview image for ${title}`}
         onClick={() => setOpen(true)}

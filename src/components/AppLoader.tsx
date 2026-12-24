@@ -7,20 +7,25 @@ import NestLogo from "./NestLogo";
  */
 export default function AppLoader() {
   return (
-    <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-white select-none">
+    <div
+      role="status"
+      aria-label="Loading Ask NEST"
+      className="app-frame relative flex flex-col items-center justify-center bg-white text-center select-none"
+    >
       {/* Logo */}
       <div
+        className="max-w-full px-4 motion-reduce:animate-none! motion-reduce:opacity-100!"
         style={{
           animation: "nest-fade-up 0.7s cubic-bezier(0.22,1,0.36,1) forwards",
           opacity: 0,
         }}
       >
-        <NestLogo width={220} />
+        <NestLogo width={220} className="h-auto max-w-full" />
       </div>
 
       {/* Subtitle */}
       <p
-        className="mt-5 text-xs font-semibold uppercase tracking-[0.2em] text-slate-400"
+        className="mt-5 px-4 text-xs font-semibold uppercase tracking-[0.2em] text-slate-400 motion-reduce:animate-none! motion-reduce:opacity-100!"
         style={{
           animation: "nest-fade-up 0.6s cubic-bezier(0.22,1,0.36,1) 0.3s forwards",
           opacity: 0,
@@ -31,7 +36,7 @@ export default function AppLoader() {
 
       {/* Pulsing dots */}
       <div
-        className="mt-8 flex items-center gap-1.5"
+        className="mt-5 flex items-center gap-1.5 motion-reduce:hidden sm:mt-8"
         style={{
           animation: "nest-fade-up 0.5s ease-out 0.5s forwards",
           opacity: 0,
@@ -49,7 +54,7 @@ export default function AppLoader() {
       </div>
 
       {/* Bottom progress bar */}
-      <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-slate-100 overflow-hidden">
+      <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-slate-100 overflow-hidden motion-reduce:hidden">
         <div
           className="h-full w-full origin-left bg-team"
           style={{

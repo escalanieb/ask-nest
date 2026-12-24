@@ -150,7 +150,7 @@ function DatasetUploadSession() {
   return (
     <div className="h-full min-h-0 overflow-y-auto bg-slate-50">
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-white border-b border-slate-200 px-6 py-4 flex items-center gap-4">
+      <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 bg-white px-3 py-2 sm:gap-4 sm:px-6 sm:py-4">
         <Link to="/datasets" className="text-slate-400 hover:text-slate-700 transition-colors">
           <svg
             className="h-5 w-5"
@@ -162,7 +162,7 @@ function DatasetUploadSession() {
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
         </Link>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <h1 className="text-lg font-bold text-slate-800">Upload Records</h1>
           <p className="text-xs text-slate-400">
             {dataset?.name ?? "Loading…"} · {teamName}
@@ -176,7 +176,7 @@ function DatasetUploadSession() {
         </button>
       </header>
 
-      <main className="max-w-5xl mx-auto px-6 py-8 space-y-8">
+      <main className="mx-auto max-w-5xl space-y-5 px-3 py-5 sm:space-y-8 sm:px-6 sm:py-8">
         {commit.isSuccess && !preview && (
           <div
             role="status"
@@ -213,7 +213,7 @@ function DatasetUploadSession() {
         )}
         {/* Pending batch notice */}
         {!preview && pendingBatch && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 flex items-start gap-4">
+          <div className="flex flex-wrap items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-4 sm:px-5">
             <svg
               className="h-5 w-5 text-amber-500 mt-0.5 shrink-0"
               fill="none"
@@ -296,7 +296,7 @@ function DatasetUploadSession() {
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
             onClick={() => fileRef.current?.click()}
-            className={`rounded-2xl border-2 border-dashed transition-colors cursor-pointer py-16 flex flex-col items-center gap-3 ${
+            className={`flex cursor-pointer flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-3 py-8 text-center transition-colors focus-visible:ring-2 focus-visible:ring-team sm:py-16 ${
               dragging
                 ? "border-indigo-400 bg-indigo-50"
                 : "border-slate-300 bg-white hover:border-slate-400 hover:bg-slate-50"
@@ -375,19 +375,19 @@ function DatasetUploadSession() {
         {/* Preview Panel */}
         {preview && (
           <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-3 py-3 sm:px-5 sm:py-4">
               <div>
                 <h2 className="font-semibold text-slate-800 text-sm">Upload Preview</h2>
                 <p className="text-xs text-slate-400 mt-0.5">Review changes before committing</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   disabled={commit.isPending || rollback.isPending || resolve.isPending}
                   onClick={() => {
                     if (confirm("Discard this preview? No records have been imported."))
                       rollback.mutate(preview.batch_id);
                   }}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-50 transition-colors"
+                  className="min-h-[44px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-500 transition-colors hover:bg-slate-50 sm:min-h-0"
                 >
                   Discard preview
                 </button>
@@ -400,7 +400,7 @@ function DatasetUploadSession() {
                     pendingConflicts > 0
                   }
                   title={pendingConflicts > 0 ? "Resolve all conflicts first" : undefined}
-                  className="rounded-lg bg-green-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="min-h-[44px] rounded-lg bg-green-600 px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
                 >
                   {commit.isPending ? "Committing…" : "Commit"}
                 </button>
@@ -412,13 +412,15 @@ function DatasetUploadSession() {
               will be excluded. Resolve all pending conflicts before committing.
             </p>
             {/* Stats Row */}
-            <div className="grid grid-cols-4 divide-x divide-slate-100">
+            <div className="grid grid-cols-2 gap-px bg-slate-100 sm:grid-cols-4">
               {tabs.map((tab) => (
                 <button
                   key={tab}
+                  type="button"
+                  aria-pressed={activeTab === tab}
                   onClick={() => setActiveTab(tab)}
                   className={`px-4 py-3 text-center transition-colors ${
-                    activeTab === tab ? "bg-slate-50" : "hover:bg-slate-50/50"
+                    activeTab === tab ? "bg-slate-50" : "bg-white hover:bg-slate-50"
                   }`}
                 >
                   <p
@@ -517,7 +519,7 @@ function DataTable({
   );
 
   return (
-    <div className="overflow-x-auto">
+    <div role="region" aria-label="Scrollable upload preview" tabIndex={0} className="relative max-w-full overflow-x-auto overscroll-x-contain">
       <table className="w-full text-xs">
         <thead>
           <tr className="border-b border-slate-100">
@@ -614,7 +616,7 @@ function BatchRow({
   };
 
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-3 sm:gap-3 sm:px-4">
       <span
         className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${statusColors[batch.status]}`}
       >

@@ -1,5 +1,4 @@
 import { useEffect, useState, lazy, Suspense } from "react";
-import nestLogo from "./assets/nest-logo.svg";
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import AppLoader from "./components/AppLoader";
 import AppShell from "./components/layout/AppShell";
@@ -39,34 +38,8 @@ function RequireDatasetManager() {
 
 function PageFallback() {
   return (
-    <div className="flex h-screen items-center justify-center text-slate-400 text-sm">Loading…</div>
-  );
-}
-
-function SmallScreenGuard() {
-  const [small, setSmall] = useState(window.innerWidth < 768);
-
-  useEffect(() => {
-    const handler = () => setSmall(window.innerWidth < 768);
-    window.addEventListener("resize", handler);
-    return () => window.removeEventListener("resize", handler);
-  }, []);
-
-  if (!small) return null;
-
-  return (
-    <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-slate-900 px-8 text-center">
-      {/* Logo with pulse animation (ease-in-out) */}
-      <div className="animate-pulse mb-8">
-        <div className="bg-white rounded-2xl px-8 py-5 shadow-xl">
-          <img src={nestLogo} alt="NEST Logo" className="h-14 w-auto" />
-        </div>
-      </div>
-
-      <p className="text-white text-base font-semibold leading-relaxed max-w-xs">
-        Please switch to a larger display size (larger tablet, laptop, or Computer)
-      </p>
-      <p className="mt-3 text-slate-400 text-xs font-medium tracking-wide">— NEST IT Team</p>
+    <div role="status" className="app-frame grid place-items-center text-slate-500 text-sm">
+      Loading…
     </div>
   );
 }
@@ -80,68 +53,96 @@ export default function App() {
     return () => clearTimeout(t);
   }, []);
 
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+
+    const style = document.documentElement.style;
+    const clear = () => {
+      style.removeProperty("--keyboard-viewport-height");
+      style.removeProperty("--keyboard-viewport-top");
+    };
+    const resize = () => {
+      const active = document.activeElement;
+      const editingText = active?.matches(
+        'input:not([readonly], [disabled], [type="checkbox"], [type="radio"], [type="file"]), textarea:not([readonly], [disabled]), [contenteditable="true"]',
+      );
+      if (!editingText || viewport.scale !== 1 || window.innerHeight - viewport.height < 100) {
+        clear();
+        return;
+      }
+      style.setProperty("--keyboard-viewport-height", `${viewport.height}px`);
+      style.setProperty("--keyboard-viewport-top", `${viewport.offsetTop}px`);
+    };
+
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+      clear();
+    };
+  }, []);
+
   if (booting) return <AppLoader />;
 
   return (
-    <>
-      <SmallScreenGuard />
-      <BrowserRouter>
-        <Suspense fallback={<PageFallback />}>
-          <Routes>
-            {/* Public */}
-            <Route path="/login" element={token ? <Navigate to="/" replace /> : <Login />} />
-            <Route path="/auth/tala/callback" element={<TalaCallbackPage />} />
+    <BrowserRouter>
+      <Suspense fallback={<PageFallback />}>
+        <Routes>
+          {/* Public */}
+          <Route path="/login" element={token ? <Navigate to="/" replace /> : <Login />} />
+          <Route path="/auth/tala/callback" element={<TalaCallbackPage />} />
 
-            {/* Authenticated — AppShell provides sidebar + auth guard */}
-            <Route element={<AppShell />}>
-              <Route path="/" element={<Launcher />} />
-              <Route path="/map" element={<Dashboard />} />
-              {/* Dataset management — admins and data managers */}
-              <Route element={<RequireFeature capability="datasets.use" />}>
-                <Route element={<RequireDatasetManager />}>
-                  <Route path="/datasets" element={<DatasetListPage />} />
-                  <Route path="/datasets/import" element={<GuidedImportPage />} />
-                  <Route path="/datasets/new" element={<DatasetFormPage />} />
-                  <Route path="/datasets/:id/edit" element={<DatasetFormPage />} />
-                  <Route path="/datasets/:id/upload" element={<DatasetUploadPage />} />
-                </Route>
-
-                {/* Records — any authenticated user with dataset access */}
-                <Route path="/datasets/:id/records" element={<DatasetRecordsPage />} />
+          {/* Authenticated — AppShell provides sidebar + auth guard */}
+          <Route element={<AppShell />}>
+            <Route path="/" element={<Launcher />} />
+            <Route path="/map" element={<Dashboard />} />
+            {/* Dataset management — admins and data managers */}
+            <Route element={<RequireFeature capability="datasets.use" />}>
+              <Route element={<RequireDatasetManager />}>
+                <Route path="/datasets" element={<DatasetListPage />} />
+                <Route path="/datasets/import" element={<GuidedImportPage />} />
+                <Route path="/datasets/new" element={<DatasetFormPage />} />
+                <Route path="/datasets/:id/edit" element={<DatasetFormPage />} />
+                <Route path="/datasets/:id/upload" element={<DatasetUploadPage />} />
               </Route>
 
-              {/* INSIGHT newsroom — any authenticated user */}
-              <Route element={<RequireFeature capability="insight.use" />}>
-                <Route path="/insight" element={<InsightPage />} />
-              </Route>
+              {/* Records — any authenticated user with dataset access */}
+              <Route path="/datasets/:id/records" element={<DatasetRecordsPage />} />
+            </Route>
 
-              {/* Chronicles — sourced public timelines; uses the ask-nest sign-in */}
-              <Route element={<RequireFeature capability="chronicles.use" />}>
-                <Route path="/chronicles" element={<ChroniclesLayout />}>
-                  <Route index element={<TimelinesPage />} />
-                  <Route path="new" element={<TimelineFormPage />} />
-                  <Route path="timelines/:id/entries" element={<EntriesPage />} />
-                  <Route path="timelines/:id/import" element={<ImportPage />} />
-                  <Route path="timelines/:id/settings" element={<TimelineFormPage />} />
-                </Route>
-              </Route>
+            {/* INSIGHT newsroom — any authenticated user */}
+            <Route element={<RequireFeature capability="insight.use" />}>
+              <Route path="/insight" element={<InsightPage />} />
+            </Route>
 
-              {/* ASC AI assistant — any authenticated user */}
-              <Route element={<RequireFeature capability="ai.use" />}>
-                <Route path="/asc" element={<AscPage />} />
-              </Route>
-
-              {/* RSS reader — any member of a team with RSS enabled; admins manage feeds */}
-              <Route element={<RequireFeature capability="rss.use" />}>
-                <Route path="/rss" element={<RssPage />} />
+            {/* Chronicles — sourced public timelines; uses the ask-nest sign-in */}
+            <Route element={<RequireFeature capability="chronicles.use" />}>
+              <Route path="/chronicles" element={<ChroniclesLayout />}>
+                <Route index element={<TimelinesPage />} />
+                <Route path="new" element={<TimelineFormPage />} />
+                <Route path="timelines/:id/entries" element={<EntriesPage />} />
+                <Route path="timelines/:id/import" element={<ImportPage />} />
+                <Route path="timelines/:id/settings" element={<TimelineFormPage />} />
               </Route>
             </Route>
 
-            {/* Fallback */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
-      </BrowserRouter>
-    </>
+            {/* ASC AI assistant — any authenticated user */}
+            <Route element={<RequireFeature capability="ai.use" />}>
+              <Route path="/asc" element={<AscPage />} />
+            </Route>
+
+            {/* RSS reader — any member of a team with RSS enabled; admins manage feeds */}
+            <Route element={<RequireFeature capability="rss.use" />}>
+              <Route path="/rss" element={<RssPage />} />
+            </Route>
+          </Route>
+
+          {/* Fallback */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
   );
 }

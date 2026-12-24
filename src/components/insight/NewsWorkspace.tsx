@@ -366,7 +366,7 @@ function SnapshotTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
           </span>
         ))}
       </div>
-      <div className="overflow-x-auto rounded-2xl border border-border/60 bg-background p-2">
+      <div role="region" aria-label="Scrollable analysis chart" tabIndex={0} className="relative min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-border/60 bg-background p-2">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="min-w-[620px]"
@@ -673,7 +673,7 @@ function ReactionTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
         </div>
       ) : null}
 
-      <div className="overflow-x-auto rounded-2xl border border-border/60 bg-background p-2">
+      <div role="region" aria-label="Scrollable analysis chart" tabIndex={0} className="relative min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-border/60 bg-background p-2">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="min-w-[620px]"
@@ -768,7 +768,7 @@ function ReactionTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
               </p>
             </div>
           </div>
-          <div className="overflow-x-auto">
+          <div role="region" aria-label="Scrollable analysis chart" tabIndex={0} className="relative min-w-0 max-w-full overflow-x-auto overscroll-x-contain">
             <svg
               viewBox={`0 0 ${deltaWidth} ${deltaHeight}`}
               className="min-w-[620px]"
@@ -1093,7 +1093,7 @@ function NewsMetric({
           {label}
         </p>
         <span
-          className="flex size-7 items-center justify-center rounded-lg transition-colors duration-300"
+          className="flex size-[44px] items-center justify-center sm:size-7 rounded-lg transition-colors duration-300"
           style={{
             background: `color-mix(in srgb, var(--glow) 15%, transparent)`,
             color: `var(--glow)`,
@@ -2218,7 +2218,7 @@ export default function NewsWorkspace() {
       </section>
 
       {/* ── Search + Tone filters ── */}
-      <section className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
+      <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <div className="space-y-2">
           <p className="text-sm font-medium text-muted-foreground">Filter and search</p>
           <div className="relative max-w-xl">
@@ -2512,7 +2512,7 @@ export default function NewsWorkspace() {
               {Array.from({ length: 5 }).map((_, index) => (
                 <div
                   key={index}
-                  className="grid gap-4 px-5 py-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.8fr)_auto] md:items-center"
+                  className="grid min-w-0 gap-3 px-3 py-3 sm:px-5 sm:py-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.8fr)_auto] md:items-center"
                 >
                   <div className="h-4 w-3/4 animate-pulse rounded-full bg-muted" />
                   <div className="h-4 w-4/5 animate-pulse rounded-full bg-muted" />
@@ -2684,7 +2684,7 @@ export default function NewsWorkspace() {
                 </TableBody>
               </Table>
               {/* Pagination */}
-              <div className="flex flex-col gap-4 border-t border-border/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 border-t border-border/70 px-3 py-3 sm:px-5 sm:py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                   <p className="text-sm font-medium text-muted-foreground">
                     Page {table.getState().pagination.pageIndex + 1} of{" "}
@@ -2706,7 +2706,7 @@ export default function NewsWorkspace() {
                     </select>
                   </label>
                 </div>
-                <div className="flex items-center space-x-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant="outline"
                     className="hidden h-8 w-8 p-0 lg:flex"
@@ -2804,7 +2804,7 @@ export default function NewsWorkspace() {
                     ))}
                   </div>
                   {form.analysis_type === "comprehensive" && (
-                    <div className="grid gap-5 md:grid-cols-[16rem_1fr]">
+                    <div className="grid gap-5 md:grid-cols-[16rem_minmax(0,1fr)]">
                       <div className="space-y-2">
                         <Label htmlFor="track-days">Tracking duration (days)</Label>
                         <Input
@@ -2893,15 +2893,16 @@ export default function NewsWorkspace() {
                     </div>
                   ) : null}
                   <div className="space-y-3">
-                    {form.linkEntries.map((entry) => (
+                    {form.linkEntries.map((entry, index) => (
                       <div
                         key={entry.id}
                         className="space-y-2 rounded-2xl border border-border/60 bg-muted/20 p-3"
                       >
-                        <div className="flex gap-3 items-center">
-                          <div className="flex-1">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <div className="min-w-0 basis-full flex-1 sm:basis-40">
                             <Input
                               type="url"
+                              aria-label={`Story link ${index + 1}`}
                               placeholder="Enter link or hostname"
                               value={entry.url}
                               onChange={(e) =>
@@ -2918,6 +2919,7 @@ export default function NewsWorkspace() {
                           <div className="w-32">
                             <Input
                               type="number"
+                              aria-label={`Comment limit for link ${index + 1}`}
                               min="0"
                               placeholder="Limit (optional)"
                               value={entry.totalComments}
@@ -3088,7 +3090,7 @@ export default function NewsWorkspace() {
 
             {editorMode === "edit" && (
               <div className="space-y-4 rounded-3xl border border-border/70 bg-muted/30 p-4">
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-medium">Sentiment payload</p>
                     <p className="text-sm text-muted-foreground">
@@ -3378,7 +3380,7 @@ export default function NewsWorkspace() {
 
                 {sentimentTarget.analysis_type === "comprehensive" && (
                   <section className="space-y-3 rounded-3xl border border-border/70 bg-muted/20 p-4">
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="flex items-center gap-2 font-semibold">
                           <Activity className="size-4 text-primary" /> Sentiment trend
@@ -3498,7 +3500,7 @@ export default function NewsWorkspace() {
                             data-report-id={sentimentTarget.sentiment.report_id}
                             className="mt-4 rounded-3xl border border-border/60 bg-card p-5 space-y-4 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300"
                           >
-                            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                            <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 sm:grid-cols-3">
                               {sentimentTarget.sentiment.reaction_tone && (
                                 <div className="space-y-1">
                                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
@@ -3614,7 +3616,7 @@ export default function NewsWorkspace() {
                           },
                         ] as const
                       ).map(({ label, value }) => (
-                        <div key={label} className="flex items-center justify-between gap-4">
+                        <div key={label} className="flex flex-wrap items-center justify-between gap-3">
                           <span className="text-muted-foreground">{label}</span>
                           <span className="font-medium">{value}</span>
                         </div>

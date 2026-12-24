@@ -148,7 +148,7 @@ export default function BundleComparisonReportDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid min-w-0 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-[minmax(0,1fr)_180px] xl:grid-cols-[minmax(0,1fr)_180px_auto] print:hidden">
+        <div className="grid min-w-0 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4 md:grid-cols-[minmax(0,1fr)_180px] xl:grid-cols-[minmax(0,1fr)_180px_auto] print:hidden">
           {!bundle && (
             <fieldset className="min-w-0 md:col-span-2 xl:col-span-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -362,7 +362,7 @@ export default function BundleComparisonReportDialog({
                         key={`${source.id}-${source.name}`}
                         className="bundle-print-source-row border-b border-slate-100 p-3 last:border-b-0"
                       >
-                        <div className="flex items-center justify-between gap-3 text-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                           <span className="min-w-0 truncate font-medium text-slate-800">
                             {index + 1}. {source.name}
                           </span>
@@ -391,7 +391,7 @@ export default function BundleComparisonReportDialog({
                             />
                           </div>
                         </div>
-                        <div className="mt-1 flex gap-3 text-[11px] text-slate-500">
+                        <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-slate-500">
                           <span className="text-emerald-700">Positive {source.positive}</span>
                           <span className="text-rose-700">Negative {source.negative}</span>
                           <span>Neutral {source.neutral}</span>

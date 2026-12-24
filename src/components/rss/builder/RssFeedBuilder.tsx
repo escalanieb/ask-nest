@@ -12,6 +12,12 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { rssErrorMessage } from "../../../lib/rssReader";
 import { useRssStudioMutations, useRssStudioState } from "../../../hooks/useRssStudio";
 import type { StudioSettings, StudioSource } from "../../../services/api/rssStudioApi";
@@ -56,6 +62,11 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
     setSelectedBundleSlug(slug);
   };
 
+  const openSection = (next: BuilderSection) => {
+    setSection(next);
+    setSelectedBundleSlug(null);
+  };
+
   if (stateQuery.isLoading) {
     return (
       <div className="flex flex-1 items-center justify-center bg-slate-50 p-8 text-sm text-slate-400">
@@ -78,11 +89,55 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col xl:flex-row">
+      <nav aria-label="Feed Builder sections" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-1 xl:hidden">
+        <Button
+          type="button"
+          variant={section === "feeds" && !activeBundle ? "default" : "ghost"}
+          aria-pressed={section === "feeds" && !activeBundle}
+          onClick={() => openSection("feeds")}
+          className="min-h-[44px]"
+        >
+          My Feeds
+        </Button>
+        <Button
+          type="button"
+          variant={section === "bundles" ? "default" : "ghost"}
+          aria-pressed={section === "bundles"}
+          onClick={() => openSection("bundles")}
+          className="min-h-[44px]"
+        >
+          Bundles
+        </Button>
+        {(isAdmin || starredBundles.length > 0) && (
+          <DropdownMenu>
+            <DropdownMenuTrigger className="min-h-[44px] rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              Builder tools
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              {isAdmin && <DropdownMenuItem onClick={() => setNewFeedOpen(true)}>New Feed</DropdownMenuItem>}
+              {isAdmin && state?.settings && (
+                <DropdownMenuItem onClick={() => setSettingsOpen(true)}>Poller settings</DropdownMenuItem>
+              )}
+              {starredBundles.length > 0 && (
+                <>
+                  <DropdownMenuItem onClick={() => setComparisonOpen(true)}>Compare starred</DropdownMenuItem>
+                  {starredBundles.map((bundle) => (
+                    <DropdownMenuItem key={bundle.slug} onClick={() => openBundle(bundle.slug)}>
+                      <Star className="size-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+                      <span className="min-w-0 truncate">{bundle.name}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </nav>
       {/* Left Sidebar */}
       <aside
         aria-label="Feed Builder navigation"
-        className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white xl:w-64"
+        className="hidden min-h-0 w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white xl:flex"
       >
         <div className="p-3.5">
           {isAdmin && (
@@ -102,20 +157,14 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
               icon={<Rss className="size-4" />}
               label="My Feeds"
               count={sources.length}
-              onClick={() => {
-                setSection("feeds");
-                setSelectedBundleSlug(null);
-              }}
+              onClick={() => openSection("feeds")}
             />
             <SidebarNavButton
               active={section === "bundles" && !activeBundle}
               icon={<Layers className="size-4" />}
               label="Bundles"
               count={bundles.length}
-              onClick={() => {
-                setSection("bundles");
-                setSelectedBundleSlug(null);
-              }}
+              onClick={() => openSection("bundles")}
             />
           </nav>
 
@@ -198,7 +247,7 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
       </aside>
 
       {/* Main Content */}
-      <section className="flex min-w-0 flex-1 flex-col bg-slate-50">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-slate-50">
         {activeBundle ? (
           <BundleDetailView
             bundle={activeBundle}

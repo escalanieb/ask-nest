@@ -9,6 +9,8 @@ const base = process.env.TEST_APP_URL || "http://127.0.0.1:4173";
   });
   try {
     for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 768, height: 1024 },
       { width: 1024, height: 768 },
       { width: 1440, height: 900 },
     ]) {
@@ -30,13 +32,28 @@ const base = process.env.TEST_APP_URL || "http://127.0.0.1:4173";
         user,
       );
       let longHistory = true;
+      let pending = true;
+      let committed = false;
+      const preview = () => ({
+        batch_id: 41,
+        stats: { new: 1, updates: 0, skipped: 0, rejected: 0, conflicts: pending ? 1 : 0 },
+        pending_conflicts: pending ? 1 : 0,
+        preview: {
+          new: [{ reference: "Synthetic new row" }],
+          updates: [],
+          rejected: [],
+          conflicts: pending
+            ? [{ _conflict_id: 1, _reason: "Reference already exists", reference: "001" }]
+            : [],
+        },
+      });
       await context.route("**/*", (route) => {
         const url = new URL(route.request().url());
         if (url.pathname.startsWith("/api/")) {
           let value = [];
           if (url.pathname === "/api/auth/me") value = user;
           else if (url.pathname === "/api/datasets/1")
-            value = { id: 1, name: "Synthetic Event", event_key: "test-event", psgc_level: "city" };
+            value = { id: 1, name: "Synthetic legacy registry", psgc_level: "city" };
           else if (url.pathname === "/api/datasets/1/batches")
             value = {
               data: longHistory
@@ -48,6 +65,20 @@ const base = process.env.TEST_APP_URL || "http://127.0.0.1:4173";
                   }))
                 : [],
             };
+          else if (
+            url.pathname === "/api/datasets/1/upload" ||
+            url.pathname === "/api/batches/41/preview"
+          )
+            value = preview();
+          else if (url.pathname === "/api/batches/41/conflicts/1") {
+            assert.equal(route.request().postDataJSON().resolution, "take_new");
+            pending = false;
+            value = { pending_conflicts: 0 };
+          } else if (url.pathname === "/api/batches/41/commit") {
+            assert.equal(pending, false);
+            committed = true;
+            value = { message: "Committed" };
+          }
           return route.fulfill({ json: value });
         }
         return url.hostname === "127.0.0.1" ? route.continue() : route.abort();
@@ -90,6 +121,26 @@ const base = process.env.TEST_APP_URL || "http://127.0.0.1:4173";
       await page.reload();
       await page.getByText("No committed batches yet", { exact: true }).waitFor();
       assert.ok((await scrollArea.boundingBox()).height <= viewport.height);
+      if (viewport.width === 390) {
+        await page.locator('input[type="file"]').setInputFiles({
+          name: "synthetic-legacy.csv",
+          mimeType: "text/csv",
+          buffer: Buffer.from("Reference\n001"),
+        });
+        await page.getByRole("heading", { name: "Upload Preview" }).waitFor();
+        assert.equal(
+          await page.getByRole("button", { name: "Commit", exact: true }).isDisabled(),
+          true,
+        );
+        await page.getByRole("button", { name: /conflicts/i }).click();
+        await page.getByRole("button", { name: "Take New", exact: true }).click();
+        await page.getByRole("button", { name: "Commit", exact: true }).click();
+        await page.waitForURL("**/datasets/import?dataset=1");
+        assert.equal(committed, true);
+        console.log(
+          "390x844: synthetic legacy upload preview, conflict resolution and commit passed",
+        );
+      }
       console.log(
         `${viewport.width}x${viewport.height}: wheel scrolling reaches last batch; sticky header and short history fit`,
       );

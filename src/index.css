@@ -7,6 +7,11 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  --app-viewport-height: 100vh;
+  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-safe-right: env(safe-area-inset-right, 0px);
+  --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --app-safe-left: env(safe-area-inset-left, 0px);
   --team-accent: #475569;
   --team-on-accent: #ffffff;
   --background: #f0f8ff;
@@ -29,6 +34,20 @@
   --input: #e5e7eb;
   --ring: #22c55e;
   --radius: 0.5rem;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --app-viewport-height: 100dvh;
+  }
+}
+
+@media (width < 40rem) {
+  :root {
+    --text-xs: 12px;
+    --text-sm: 14px;
+    --text-base: 16px;
+  }
 }
 
 @theme inline {
@@ -227,6 +246,35 @@ body,
   line-height: 1.5;
 }
 
+.app-frame {
+  height: var(--keyboard-viewport-height, var(--app-viewport-height));
+  padding: var(--app-safe-top) var(--app-safe-right) var(--app-safe-bottom) var(--app-safe-left);
+}
+
+.viewport-dialog {
+  top: calc(
+    var(--keyboard-viewport-top, 0px) +
+    (var(--keyboard-viewport-height, var(--app-viewport-height)) + var(--app-safe-top) -
+      var(--app-safe-bottom)) / 2
+  );
+  left: calc((100% + var(--app-safe-left) - var(--app-safe-right)) / 2);
+  width: calc(100% - var(--app-safe-left) - var(--app-safe-right) - 24px);
+  max-height: calc(
+    var(--keyboard-viewport-height, var(--app-viewport-height)) - var(--app-safe-top) -
+    var(--app-safe-bottom) - 24px
+  );
+}
+
+.viewport-dialog:has(> [data-slot="dialog-close"]) [data-slot="dialog-header"] {
+  padding-inline-end: max(36px, 2.75rem);
+}
+
+@media (pointer: coarse) {
+  :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"]) {
+    font-size: max(16px, 1em);
+  }
+}
+
 /* ── Disaster map marker animations ─────────────────────────────────── */
 @keyframes disaster-pulse {
   0% {
@@ -348,6 +396,14 @@ body,
 .leaflet-control-zoom a:hover {
   background: #f1f5f9 !important;
   color: #334155 !important;
+}
+
+@media (width < 80rem), (pointer: coarse) {
+  .leaflet-control-zoom a {
+    width: 44px !important;
+    height: 44px !important;
+    line-height: 44px !important;
+  }
 }
 
 /* Leaflet attribution */

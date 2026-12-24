@@ -30,7 +30,7 @@ const path = require("node:path");
     assert.ok(box && box.y >= 0 && box.y + box.height <= 844);
     assert.deepEqual(errors, []);
     console.log(
-      "390x844 isolated component: no horizontal overflow; actual wheel reaches all 27 column controls. App small-screen guard remains unchanged.",
+      "390x844 isolated component: no horizontal overflow; actual wheel reaches all 27 column controls.",
     );
   } finally {
     await browser.close();

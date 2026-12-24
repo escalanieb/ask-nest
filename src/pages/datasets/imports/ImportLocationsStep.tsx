@@ -36,7 +36,7 @@ function LocationChoice({
   );
   return (
     <div className="rounded-xl border border-slate-200 p-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="break-words text-sm font-semibold text-slate-800">
             {Object.values(group.raw).filter(Boolean).join(" · ") || "No location supplied"}
@@ -80,7 +80,7 @@ function LocationChoice({
           <summary className="cursor-pointer text-xs font-medium text-team">
             Find a different location
           </summary>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <input
               aria-label={`Search location for ${group.key}`}
               className={`${inputClass} !mt-0`}

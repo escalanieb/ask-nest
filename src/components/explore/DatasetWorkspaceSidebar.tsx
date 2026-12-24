@@ -138,7 +138,7 @@ export default function DatasetWorkspaceSidebar() {
             <label className="block text-xs font-medium text-slate-700">
               Record category
               <select
-                className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-sm"
+                className="mt-1 block min-h-[44px] w-full min-w-0 rounded-md xl:min-h-0 border border-slate-300 bg-white px-2 py-2 text-sm"
                 value={current?.key ?? ""}
                 disabled={available.isPending || available.isError}
                 onChange={(event) => chooseType(event.target.value)}
@@ -157,7 +157,7 @@ export default function DatasetWorkspaceSidebar() {
               <label className="block text-xs font-medium text-slate-700">
                 Source list
                 <select
-                  className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-sm"
+                  className="mt-1 block min-h-[44px] w-full min-w-0 rounded-md xl:min-h-0 border border-slate-300 bg-white px-2 py-2 text-sm"
                   value={datasetId ?? ""}
                   onChange={(event) => {
                     const list = current.datasets.find(
@@ -188,7 +188,7 @@ export default function DatasetWorkspaceSidebar() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                className="rounded-md bg-team px-3 py-2 text-sm font-semibold text-team-foreground disabled:opacity-50"
+                className="min-h-[44px] rounded-md bg-team px-3 py-2 text-sm xl:min-h-0 font-semibold text-team-foreground disabled:opacity-50"
                 disabled={!canManageRecords}
                 onClick={() => {
                   if (selected) setView({ kind: "add", dataset: selected });

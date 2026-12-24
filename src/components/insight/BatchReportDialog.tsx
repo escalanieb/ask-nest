@@ -281,7 +281,7 @@ export function BatchReportDialog({
                     >
                       <ExternalLink className="size-3" /> Open source
                     </a>
-                    <div className="overflow-x-auto">
+                    <div role="region" aria-label="Scrollable batch report table" tabIndex={0} className="relative max-w-full overflow-x-auto overscroll-x-contain">
                       <table className="w-full min-w-[820px] text-left text-xs">
                         <thead className="border-b text-muted-foreground">
                           <tr>

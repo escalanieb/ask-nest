@@ -68,7 +68,7 @@ export function EngagementSection({ report }: { report: StudioBundleComparisonRe
       </p>
       {totals.collected > 0 && (
         <div className="space-y-4">
-          <div className="overflow-x-auto rounded-2xl border border-slate-200">
+          <div role="region" aria-label="Scrollable report table" tabIndex={0} className="relative min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-200">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500">
                 <tr>
@@ -90,7 +90,7 @@ export function EngagementSection({ report }: { report: StudioBundleComparisonRe
           </div>
 
           {!!report.top_posts?.length && (
-            <div className="overflow-x-auto rounded-2xl border border-slate-200">
+            <div role="region" aria-label="Scrollable report table" tabIndex={0} className="relative min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-200">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500">
                   <tr>

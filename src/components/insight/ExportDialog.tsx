@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Check, Clipboard, ClipboardCheck } from "lucide-react";
+import { Clipboard, ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -225,9 +225,9 @@ export function ExportDialog({ news, onClose }: ExportDialogProps) {
 
   return (
     <Dialog open={!!news} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl gap-0 p-0 overflow-hidden">
+      <DialogContent className="max-w-2xl gap-0 overflow-x-hidden overflow-y-auto p-0">
         {/* Header */}
-        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border/60">
+        <DialogHeader className="border-b border-border/60 px-3 pb-3 pt-4 sm:px-6 sm:pb-4 sm:pt-6">
           <DialogTitle className="flex items-center gap-2 text-base font-semibold">
             <Clipboard className="size-4 text-primary" />
             Quick Export
@@ -239,45 +239,27 @@ export function ExportDialog({ news, onClose }: ExportDialogProps) {
 
         <div className="flex flex-col gap-0">
           {/* Optional section toggles */}
-          <div className="flex items-center gap-6 px-6 py-3 border-b border-border/40 bg-muted/30">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border/40 bg-muted/30 px-3 py-2 sm:px-6 sm:py-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mr-2">
               Include:
             </p>
-            <label className="flex items-center gap-2 cursor-pointer select-none group">
-              <div
-                className={`flex size-4 items-center justify-center rounded border transition-colors ${
-                  includeRecoAction
-                    ? "border-primary bg-primary"
-                    : "border-border/70 bg-background group-hover:border-primary/50"
-                }`}
-                onClick={() => setIncludeRecoAction((v) => !v)}
-              >
-                {includeRecoAction && <Check className="size-3 text-white stroke-[3]" />}
-              </div>
-              <span
-                className="text-sm text-foreground/80"
-                onClick={() => setIncludeRecoAction((v) => !v)}
-              >
-                Recommended Action
-              </span>
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-foreground/80 sm:min-h-0">
+              <input
+                type="checkbox"
+                checked={includeRecoAction}
+                onChange={(event) => setIncludeRecoAction(event.target.checked)}
+                className="size-4 accent-primary"
+              />
+              Recommended Action
             </label>
-            <label className="flex items-center gap-2 cursor-pointer select-none group">
-              <div
-                className={`flex size-4 items-center justify-center rounded border transition-colors ${
-                  includeAnalysisReport
-                    ? "border-primary bg-primary"
-                    : "border-border/70 bg-background group-hover:border-primary/50"
-                }`}
-                onClick={() => setIncludeAnalysisReport((v) => !v)}
-              >
-                {includeAnalysisReport && <Check className="size-3 text-white stroke-[3]" />}
-              </div>
-              <span
-                className="text-sm text-foreground/80"
-                onClick={() => setIncludeAnalysisReport((v) => !v)}
-              >
-                Analysis Report
-              </span>
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-foreground/80 sm:min-h-0">
+              <input
+                type="checkbox"
+                checked={includeAnalysisReport}
+                onChange={(event) => setIncludeAnalysisReport(event.target.checked)}
+                className="size-4 accent-primary"
+              />
+              Analysis Report
             </label>
           </div>
 
@@ -285,13 +267,13 @@ export function ExportDialog({ news, onClose }: ExportDialogProps) {
           <textarea
             readOnly
             value={text}
-            className="w-full resize-none bg-background px-6 py-4 font-mono text-xs leading-relaxed text-foreground/90 focus:outline-none"
-            style={{ minHeight: "360px", maxHeight: "480px" }}
+            aria-label="Report text preview"
+            className="h-[min(360px,40dvh)] min-h-24 w-full min-w-0 resize-none bg-background px-3 py-4 font-mono text-xs leading-relaxed text-foreground/90 focus-visible:outline-primary sm:px-6"
             spellCheck={false}
           />
 
           {/* Footer */}
-          <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-border/60 bg-muted/20">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 bg-muted/20 px-3 py-3 sm:px-6 sm:py-4">
             <Button variant="ghost" size="sm" onClick={onClose}>
               Close
             </Button>

@@ -1691,7 +1691,7 @@ export default function MapCanvas({ datasetWorkspace = false }: { datasetWorkspa
       <BarangayNotice />
       {showTipasEvents &&
         (tipasEventLocations.unmapped.length > 0 || tipasEventLocations.placementError) && (
-          <div className="absolute bottom-8 left-3 z-[800] max-w-72 rounded-lg bg-white px-3 py-2 text-xs text-slate-700 shadow">
+          <div className="absolute bottom-8 left-3 right-3 z-[800] max-h-[55%] max-w-72 overflow-y-auto rounded-lg bg-white px-3 py-2 text-xs text-slate-700 shadow">
             {tipasEventLocations.placementError && (
               <p role="status">Could not load TIPAS event locations.</p>
             )}
@@ -1722,7 +1722,7 @@ export default function MapCanvas({ datasetWorkspace = false }: { datasetWorkspa
       {tableOnly && (
         <p
           role="status"
-          className="absolute left-4 right-4 top-16 z-[800] w-fit rounded-lg bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow"
+          className="absolute left-4 right-4 top-16 z-[800] max-w-[calc(100%-2rem)] w-fit rounded-lg bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow"
         >
           This record category isn't shown on the map.
         </p>
@@ -1752,7 +1752,7 @@ export default function MapCanvas({ datasetWorkspace = false }: { datasetWorkspa
 
       {/* Municity hint — shown when no region is selected */}
       {mapAreaLevel === "municity" && !activeRegion && !geoLoading && !geoError && (
-        <div className="pointer-events-none absolute left-1/2 top-4 z-[800] w-[min(340px,90%)] -translate-x-1/2">
+        <div className="pointer-events-none absolute left-1/2 top-16 z-[800] w-[min(340px,90%)] xl:top-4 -translate-x-1/2">
           <div className="flex items-center gap-2.5 rounded-xl bg-white/90 px-4 py-3 shadow-lg ring-1 ring-slate-200 backdrop-blur-sm">
             <svg
               className="h-4 w-4 shrink-0 text-slate-400"
@@ -1777,7 +1777,7 @@ export default function MapCanvas({ datasetWorkspace = false }: { datasetWorkspa
 
       {/* Error banner */}
       {geoError && (
-        <div className="absolute left-1/2 top-4 z-[800] w-[min(420px,90%)] -translate-x-1/2">
+        <div className="absolute left-1/2 top-16 z-[800] w-[min(420px,90%)] xl:top-4 -translate-x-1/2">
           <div className="flex items-start gap-3 rounded-xl bg-white px-4 py-3 shadow-lg ring-1 ring-red-200">
             <svg
               className="mt-0.5 h-4 w-4 shrink-0 text-red-500"

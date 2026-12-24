@@ -79,7 +79,7 @@ export default function BundlesListView({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3.5">
-        <div className="relative min-w-[210px] flex-1 max-w-xs">
+        <div className="relative min-w-0 flex-1 basis-full sm:max-w-xs sm:basis-52">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
           <Input
             type="search"
@@ -101,7 +101,7 @@ export default function BundlesListView({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-6">
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6">
         {filtered.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-white py-12 text-center text-sm text-slate-400">
             No bundles found.
