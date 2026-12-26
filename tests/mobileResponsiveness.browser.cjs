@@ -344,6 +344,36 @@ async function checkPhone(browser) {
     );
 
     await openRoute(page, "/insight", page.getByRole("row").filter({ hasText: story.title }));
+    const postFilters = page.getByRole("region", { name: "Post filters" });
+    const type = postFilters.getByRole("combobox", { name: "Type", exact: true });
+    const status = postFilters.getByRole("combobox", { name: "Status", exact: true });
+    const origin = postFilters.getByRole("combobox", { name: "Added via", exact: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await type.waitFor();
+    const filterBounds = await Promise.all([type.boundingBox(), status.boundingBox(), origin.boundingBox()]);
+    assert.ok(filterBounds.every((bounds) => Math.abs(bounds.y - filterBounds[0].y) <= 1));
+    for (const [control, value, parameter] of [
+      [type, "quick", "analysis_type"],
+      [status, "queued", "status"],
+      [origin, "manual", "origin"],
+    ]) {
+      await Promise.all([
+        page.waitForRequest((request) => {
+          const url = new URL(request.url());
+          return url.pathname.endsWith("/news/feed") && url.searchParams.get(parameter) === value;
+        }),
+        control.selectOption(value),
+      ]);
+    }
+    await origin.selectOption("all");
+    await status.selectOption("all");
+    await type.selectOption("all");
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const control of [type, status, origin]) {
+      const bounds = await control.boundingBox();
+      assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 390 && bounds.height >= 44);
+    }
+    await page.setViewportSize({ width: 844, height: 390 });
     await page.getByRole("button", { name: "Analyse a post" }).click();
     const insight = page.getByRole("dialog", { name: "Analyse a post" });
     await insight.waitFor();

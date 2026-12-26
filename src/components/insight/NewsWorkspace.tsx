@@ -2265,68 +2265,58 @@ export default function NewsWorkspace() {
         </div>
       </section>
 
-      {/* ── Analysis type filter ── */}
-      <section className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium text-muted-foreground shrink-0">Type</span>
-        {(["all", "quick", "comprehensive"] as const).map((analysisType) => (
-          <Button
-            key={analysisType}
-            variant={analysisFilter === analysisType ? "default" : "outline"}
-            onClick={() => {
-              setAnalysisFilter(analysisType);
+      <section aria-label="Post filters" className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <label className="flex w-full items-center gap-2 text-sm font-medium text-muted-foreground sm:w-auto">
+          <span className="shrink-0">Type</span>
+          <select
+            value={analysisFilter}
+            onChange={(event) => {
+              setAnalysisFilter(event.target.value as typeof analysisFilter);
               setPagination((current) =>
                 current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
               );
             }}
-            className="rounded-full px-4"
+            className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-input bg-background px-3 pr-8 text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 sm:min-h-9 sm:flex-none"
           >
-            {analysisType === "all" ? "All" : analysisTypeLabels[analysisType]}
-          </Button>
-        ))}
-      </section>
+            {(["all", "quick", "comprehensive"] as const).map((analysisType) => (
+              <option key={analysisType} value={analysisType}>
+                {analysisType === "all" ? "All" : analysisTypeLabels[analysisType]}
+              </option>
+            ))}
+          </select>
+        </label>
 
-      {/* ── Processing status filter ── */}
-      <section className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium text-muted-foreground shrink-0">Status</span>
-        {statusFilterOptions.map((option) => (
-          <Button
-            key={option.value}
-            variant={statusFilter === option.value ? "default" : "outline"}
-            onClick={() => {
-              setStatusFilter(option.value);
+        <label className="flex w-full items-center gap-2 text-sm font-medium text-muted-foreground sm:w-auto">
+          <span className="shrink-0">Status</span>
+          <select
+            value={statusFilter}
+            onChange={(event) => {
+              setStatusFilter(event.target.value as StatusFilter);
               setSelectedNewsIds(new Set());
               setPagination((current) =>
                 current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
               );
             }}
-            className="rounded-full px-4"
+            className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-input bg-background px-3 pr-8 text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 sm:min-h-9 sm:flex-none"
           >
-            {option.label}
-          </Button>
-        ))}
-      </section>
+            {statusFilterOptions.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </label>
 
-      {/* ── Submission origin filter ── */}
-      <section className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-muted-foreground shrink-0">Added via</span>
-          {(
-            [
-              { value: "all", label: "All" },
-              { value: "manual", label: "Added by a person" },
-              { value: "rss", label: "Added automatically" },
-            ] as const
-          ).map((origin) => (
-            <Button
-              key={origin.value}
-              variant={originFilter === origin.value ? "default" : "outline"}
-              onClick={() => setFeedFilters(origin.value, "all")}
-              className="rounded-full px-4"
-            >
-              {origin.label}
-            </Button>
-          ))}
-        </div>
+        <label className="flex w-full items-center gap-2 text-sm font-medium text-muted-foreground sm:w-auto">
+          <span className="shrink-0">Added via</span>
+          <select
+            value={originFilter}
+            onChange={(event) => setFeedFilters(event.target.value as typeof originFilter, "all")}
+            className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-input bg-background px-3 pr-8 text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 sm:min-h-9 sm:flex-none"
+          >
+            <option value="all">All</option>
+            <option value="manual">Added by a person</option>
+            <option value="rss">Added automatically</option>
+          </select>
+        </label>
       </section>
 
       {/* ── RSS feed filters ── */}
