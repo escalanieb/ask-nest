@@ -8,7 +8,7 @@ interface Props {
   onNew: () => void;
   onLoad: (id: number) => void;
   onDelete: (id: number) => void;
-  onCollapse: () => void;
+  onCollapse?: () => void;
 }
 
 const RELATIVE_TIME_FORMATTER = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
@@ -33,26 +33,31 @@ export default function AscConversationSidebar({
   onCollapse,
 }: Props) {
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-slate-50">
+    <aside
+      aria-label="Conversations"
+      className="flex min-h-0 min-w-0 flex-col bg-slate-50 lg:w-60 lg:shrink-0 lg:border-r lg:border-slate-200"
+    >
       <div className="flex items-center gap-2 border-b border-slate-200 p-3">
         <button
           type="button"
           onClick={onNew}
-          className="flex h-9 flex-1 items-center justify-center gap-2 rounded-lg bg-team px-3 text-[11px] font-semibold text-team-foreground transition hover:bg-team-strong"
+          className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg bg-team px-3 text-xs font-semibold text-team-foreground transition hover:bg-team-strong lg:min-h-9"
         >
           <Plus className="size-3.5" /> New Chat
         </button>
-        <button
-          type="button"
-          onClick={onCollapse}
-          aria-label="Collapse conversation history"
-          className="flex size-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-700"
-        >
-          <PanelLeftClose className="size-4" />
-        </button>
+        {onCollapse && (
+          <button
+            type="button"
+            onClick={onCollapse}
+            aria-label="Collapse conversation history"
+            className="flex size-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-700"
+          >
+            <PanelLeftClose className="size-4" />
+          </button>
+        )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-2">
+      <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {loading ? (
           <div className="flex items-center justify-center py-8 text-slate-400">
             <LoaderCircle className="size-4 animate-spin" />
@@ -76,9 +81,9 @@ export default function AscConversationSidebar({
                 <button
                   type="button"
                   onClick={() => onLoad(conversation.id)}
-                  className="w-full px-3 py-2.5 pr-8 text-left"
+                  className="min-h-[44px] w-full px-3 py-2.5 pr-14 text-left lg:pr-8"
                 >
-                  <span className="block truncate text-[10px] font-medium text-slate-700">
+                  <span className="block truncate text-xs font-medium text-slate-700">
                     {conversation.title}
                   </span>
                   <span className="mt-1 block text-[9px] text-slate-400">
@@ -89,7 +94,7 @@ export default function AscConversationSidebar({
                   type="button"
                   onClick={() => onDelete(conversation.id)}
                   aria-label={`Delete ${conversation.title}`}
-                  className="absolute right-1.5 top-2 flex size-6 items-center justify-center rounded text-slate-400 opacity-0 transition hover:bg-white hover:text-red-600 group-hover:opacity-100 focus:opacity-100"
+                  className="absolute right-1.5 top-1/2 flex size-[44px] -translate-y-1/2 items-center justify-center rounded text-slate-500 transition hover:bg-white hover:text-red-600 lg:size-6 lg:pointer-fine:opacity-0 lg:pointer-fine:group-hover:opacity-100 lg:pointer-fine:focus:opacity-100"
                 >
                   <Trash2 className="size-3" />
                 </button>

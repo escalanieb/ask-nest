@@ -14,22 +14,29 @@ interface Props {
 }
 
 export default function AscChatView({ messages, isStreaming, isLoading, onSend, onStop }: Props) {
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const messageList = useRef<HTMLDivElement>(null);
   const latestContent = messages.at(-1)?.content;
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: isStreaming ? "auto" : "smooth" });
+    const list = messageList.current;
+    if (list) {
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      list.scrollTo({
+        top: list.scrollHeight,
+        behavior: isStreaming || reducedMotion ? "auto" : "smooth",
+      });
+    }
   }, [messages.length, latestContent, isStreaming]);
 
   const pendingId = isLoading ? messages.at(-1)?.id : null;
 
   return (
     <section className="flex min-w-0 flex-1 flex-col bg-slate-100/60">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={messageList} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
         {messages.length === 0 ? (
           <AscEmptyState onSelect={onSend} />
         ) : (
-          <div className="mx-auto flex max-w-4xl flex-col gap-4 px-6 py-6">
+          <div className="mx-auto flex min-w-0 max-w-4xl flex-col gap-3 px-3 py-4 sm:gap-4 sm:px-6 sm:py-6">
             {messages.map((message, index) =>
               message.id === pendingId && !message.content ? null : (
                 <AscMessage
@@ -42,7 +49,6 @@ export default function AscChatView({ messages, isStreaming, isLoading, onSend, 
               ),
             )}
             {isLoading && <AscThinkingIndicator />}
-            <div ref={bottomRef} />
           </div>
         )}
       </div>

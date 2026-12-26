@@ -128,7 +128,7 @@ export default function EntriesPage() {
           className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3"
           role="search"
         >
-          <div className="relative min-w-56 flex-1">
+          <div className="relative min-w-0 basis-full flex-1 sm:basis-56">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -184,7 +184,7 @@ export default function EntriesPage() {
           )}
         </div>
 
-        <div className="overflow-x-auto" aria-busy={loading}>
+        <div className="min-w-0 max-w-full" aria-busy={loading}>
           {loading && (
             <span className="sr-only" role="status">
               Fetching entries
@@ -340,7 +340,7 @@ export default function EntriesPage() {
       >
         <DialogContent
           showCloseButton
-          className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
+          className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
         >
           <DialogHeader className="border-b border-slate-200 px-6 py-4">
             <DialogTitle className="text-base font-semibold">

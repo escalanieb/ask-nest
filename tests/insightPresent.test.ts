@@ -39,6 +39,9 @@ test("risk is given in words with the number", () => {
 });
 
 test("status is plain", () => {
+  assert.equal(statusLabel("queued"), "Queued");
+  assert.equal(statusLabel("analyzing"), "Being analysed");
+  assert.equal(statusLabel("stopped"), "Stopped");
   assert.equal(statusLabel("scraping"), "Being analysed");
   assert.equal(statusLabel("done"), "Ready");
   assert.equal(statusLabel("failed"), "Failed");

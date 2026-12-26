@@ -232,7 +232,7 @@ export default function RecordForm({ dataset, record, initialArea, onBack, onSav
           className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm"
         >
           <p>Delete this record from {dataset.name}?</p>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <button
               type="button"
               disabled={busy}

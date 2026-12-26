@@ -114,7 +114,9 @@ export interface NewsItem {
   user_id: number | null;
   created_at: string;
   updated_at: string;
-  status: "scraping" | "done" | "failed";
+  status: "queued" | "scraping" | "analyzing" | "done" | "failed";
+  queue_position?: number | null;
+  estimated_wait_minutes?: number | null;
   analysis_type: AnalysisType;
   analysis_subject: string;
   analysis_context?: string | null;
@@ -162,7 +164,9 @@ export interface AnalysisBatch {
   interval_minutes?: number | null;
   total_count: number;
   done_count: number;
+  queued_count?: number;
   scraping_count: number;
+  analyzing_count?: number;
   failed_count: number;
   active_tracking_count: number;
   report_ready: boolean;
@@ -176,8 +180,9 @@ export interface AnalysisBatch {
 
 export interface BatchSummaryReport {
   version?: number;
-  batch_id: number;
+  batch_id: number | null;
   batch_name: string;
+  selection_ids?: number[];
   generated_at: string;
   total_items: number;
   completed_items: number;
@@ -211,6 +216,14 @@ export interface BatchSummaryReport {
     link_count: number;
   }>;
   themes?: Array<{ theme: string; count: number }>;
+  top_risks?: Array<{
+    id: number;
+    title: string;
+    risk_level: number;
+    sentiment: string;
+    summary?: string | null;
+    link: string;
+  }>;
   recommendations?: string[];
   links: ReportRawLink[];
 }

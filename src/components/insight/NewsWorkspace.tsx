@@ -63,13 +63,13 @@ import {
   type Tone as SentimentTone,
 } from "@/lib/insightPresent";
 import { RawAnalysisData } from "@/components/insight/RawAnalysisData";
-import {
-  AnalysisFocusFields,
-} from "@/components/insight/AnalysisFocusFields";
+import { AnalysisFocusFields } from "@/components/insight/AnalysisFocusFields";
 import {
   DEFAULT_ANALYSIS_CONTEXT,
   DEFAULT_ANALYSIS_SUBJECT,
 } from "@/components/insight/analysisFocusTemplates";
+import { storyTextReport } from "@/lib/copyReadyReport";
+import { CopyTextReportControl } from "@/components/CopyTextReportControl";
 
 import {
   AlertDialog,
@@ -118,6 +118,12 @@ import {
 } from "@/components/ui/table";
 
 type EditorMode = "create" | "edit";
+
+type RssSourceStat = {
+  source: string;
+  total_count: number;
+  done_count: number;
+};
 
 interface LinkEntry {
   id: string;
@@ -200,18 +206,61 @@ const sentimentToneStyles: Record<SentimentTone, string> = {
   mixed: "bg-amber-500/12 text-amber-700 ring-amber-500/20",
 };
 
-function getAnalysisStatus(value?: string | null): AnalysisStatus {
+type StatusFilter = "all" | "queued" | "scraping" | "analyzing" | "done";
+
+const statusFilterOptions: Array<{ value: StatusFilter; label: string }> = [
+  { value: "all", label: "All statuses" },
+  { value: "queued", label: "Queued" },
+  { value: "scraping", label: "Scraping" },
+  { value: "analyzing", label: "Analyzing" },
+  { value: "done", label: "Done" },
+];
+
+function getAnalysisStatus(
+  value?: string | null,
+  monitoringStatus?: string | null,
+): AnalysisStatus {
+  if (monitoringStatus === "stopped") return "stopped";
   if (value === "failed") return "failed";
+  if (value === "queued") return "queued";
+  if (value === "analyzing") return "analyzing";
   if (value === "scraping") return "scraping";
   return "done";
 }
 
 function StatusBadge({ status }: { status: AnalysisStatus }) {
+  if (status === "stopped") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 ring-1 ring-amber-500/20">
+        <Square className="size-3.5 fill-current" />
+        Stopped
+      </span>
+    );
+  }
+
   if (status === "failed") {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-700 ring-1 ring-rose-500/20">
         <AlertTriangle className="size-3.5" />
         {statusLabel(status)}
+      </span>
+    );
+  }
+
+  if (status === "queued") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-700 ring-1 ring-sky-500/20">
+        <Clock3 className="size-3.5" />
+        Queued
+      </span>
+    );
+  }
+
+  if (status === "analyzing") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/10 px-2.5 py-1 text-xs font-medium text-violet-700 ring-1 ring-violet-500/20">
+        <Sparkles className="size-3.5" />
+        Analyzing
       </span>
     );
   }
@@ -331,7 +380,7 @@ function SnapshotTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
           </span>
         ))}
       </div>
-      <div className="overflow-x-auto rounded-2xl border border-border/60 bg-background p-2">
+      <div role="region" aria-label="Scrollable analysis chart" tabIndex={0} className="relative min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-border/60 bg-background p-2">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="min-w-[620px]"
@@ -638,7 +687,7 @@ function ReactionTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
         </div>
       ) : null}
 
-      <div className="overflow-x-auto rounded-2xl border border-border/60 bg-background p-2">
+      <div role="region" aria-label="Scrollable analysis chart" tabIndex={0} className="relative min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-border/60 bg-background p-2">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="min-w-[620px]"
@@ -733,7 +782,7 @@ function ReactionTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
               </p>
             </div>
           </div>
-          <div className="overflow-x-auto">
+          <div role="region" aria-label="Scrollable analysis chart" tabIndex={0} className="relative min-w-0 max-w-full overflow-x-auto overscroll-x-contain">
             <svg
               viewBox={`0 0 ${deltaWidth} ${deltaHeight}`}
               className="min-w-[620px]"
@@ -867,10 +916,9 @@ function isMonitoringOngoing(news: NewsItem) {
     return false;
   }
 
-  const trackingEndsAt =
-    news.tracking_ends_at
-      ? new Date(news.tracking_ends_at).getTime()
-      : new Date(news.created_at).getTime() + (news.track_days ?? 3) * 24 * 60 * 60 * 1000;
+  const trackingEndsAt = news.tracking_ends_at
+    ? new Date(news.tracking_ends_at).getTime()
+    : new Date(news.created_at).getTime() + (news.track_days ?? 3) * 24 * 60 * 60 * 1000;
 
   return trackingEndsAt > Date.now();
 }
@@ -925,10 +973,9 @@ function NextRoundSchedule({
 
   const intervalMinutes = news.interval_minutes ?? 180;
   const nextRoundAt = new Date(latestSnapshot.captured_at).getTime() + intervalMinutes * 60 * 1000;
-  const trackingEndsAt =
-    news.tracking_ends_at
-      ? new Date(news.tracking_ends_at).getTime()
-      : new Date(news.created_at).getTime() + (news.track_days ?? 3) * 24 * 60 * 60 * 1000;
+  const trackingEndsAt = news.tracking_ends_at
+    ? new Date(news.tracking_ends_at).getTime()
+    : new Date(news.created_at).getTime() + (news.track_days ?? 3) * 24 * 60 * 60 * 1000;
 
   if (nextRoundAt > trackingEndsAt) {
     return (
@@ -1048,7 +1095,7 @@ function NewsMetric({
           {label}
         </p>
         <span
-          className="flex size-7 items-center justify-center rounded-lg transition-colors duration-300"
+          className="flex size-[44px] items-center justify-center sm:size-7 rounded-lg transition-colors duration-300"
           style={{
             background: `color-mix(in srgb, var(--glow) 15%, transparent)`,
             color: `var(--glow)`,
@@ -1076,10 +1123,11 @@ export default function NewsWorkspace() {
   const [search, setSearch] = useState("");
   const [toneFilter, setToneFilter] = useState<"all" | SentimentTone>("all");
   const [analysisFilter, setAnalysisFilter] = useState<"all" | AnalysisType>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const originFilter: "all" | "manual" | "rss" =
     requestedOrigin === "rss" || requestedOrigin === "manual" ? requestedOrigin : "all";
   const sourceFilter = requestedSource || "all";
-  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 });
+  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 50 });
   const [editorMode, setEditorMode] = useState<EditorMode>("create");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<NewsItem | null>(null);
@@ -1087,6 +1135,12 @@ export default function NewsWorkspace() {
   const [stopTarget, setStopTarget] = useState<NewsItem | null>(null);
   const [sentimentTarget, setSentimentTarget] = useState<NewsItem | null>(null);
   const [batchReportTarget, setBatchReportTarget] = useState<AnalysisBatch | null>(null);
+  const [selectionReport, setSelectionReport] = useState<BatchSummaryReport | null>(null);
+  const [selectionReportIds, setSelectionReportIds] = useState<number[]>([]);
+  const [selectionReportOpen, setSelectionReportOpen] = useState(false);
+  const [sourceReport, setSourceReport] = useState<BatchSummaryReport | null>(null);
+  const [sourceReportSource, setSourceReportSource] = useState<string | null>(null);
+  const [sourceReportOpen, setSourceReportOpen] = useState(false);
   const [exportTarget, setExportTarget] = useState<NewsItem | null>(null);
   const [exportingFormat, setExportingFormat] = useState<"xlsx" | "csv" | null>(null);
   const [bulkExportingFormat, setBulkExportingFormat] = useState<"xlsx" | "csv" | null>(null);
@@ -1128,6 +1182,7 @@ export default function NewsWorkspace() {
       "insight-news",
       deferredSearch,
       analysisFilter,
+      statusFilter,
       originFilter,
       sourceFilter,
       pagination.pageIndex,
@@ -1139,12 +1194,22 @@ export default function NewsWorkspace() {
         per_page: String(pagination.pageSize),
       });
       if (analysisFilter !== "all") params.set("analysis_type", analysisFilter);
+      if (statusFilter !== "all") params.set("status", statusFilter);
       if (originFilter !== "all") params.set("origin", originFilter);
       if (sourceFilter !== "all") params.set("source", sourceFilter);
       if (deferredSearch) params.set("q", deferredSearch);
       return insightFetch<PaginatedNewsFeedResponse>(`/news/feed?${params.toString()}`);
     },
-    refetchInterval: 60 * 1000,
+    // Poll quickly while anything on the page is still in progress, so status changes show without a manual refresh.
+    refetchInterval: (query) =>
+      (query.state.data?.data ?? []).some((entry) =>
+        (entry.type === "batch" ? entry.batch.items : [entry.story]).some((story) =>
+          ["queued", "scraping", "analyzing"].includes(story.status),
+        ),
+      )
+        ? 10 * 1000
+        : 60 * 1000,
+    refetchIntervalInBackground: true,
     retry: false,
   });
 
@@ -1158,6 +1223,13 @@ export default function NewsWorkspace() {
     queryKey: ["insight-me"],
     queryFn: () => insightFetch<{ id: number }>("/auth/me"),
     staleTime: Infinity,
+  });
+
+  const rssSourceStatsQuery = useQuery({
+    queryKey: ["insight-rss-source-stats"],
+    queryFn: () => insightFetch<{ data: RssSourceStat[] }>("/news/rss-source-stats"),
+    refetchInterval: 60 * 1000,
+    retry: false,
   });
 
   const snapshotsQuery = useQuery({
@@ -1224,12 +1296,25 @@ export default function NewsWorkspace() {
   });
 
   const bulkDeleteMutation = useMutation({
-    mutationFn: async (ids: number[]) =>
-      insightFetch<{ deleted_count: number; failed: Array<{ id: number; message: string }> }>(
-        "/news/bulk-delete",
-        "POST",
-        { ids },
-      ),
+    mutationFn: async (ids: number[]) => {
+      const result = {
+        deleted_count: 0,
+        failed: [] as Array<{ id: number; message: string }>,
+      };
+
+      // The API accepts at most 100 IDs per request. Chunking also lets selections
+      // accumulated across pages be deleted in one action from the user's perspective.
+      for (let index = 0; index < ids.length; index += 100) {
+        const response = await insightFetch<{
+          deleted_count: number;
+          failed: Array<{ id: number; message: string }>;
+        }>("/news/bulk-delete", "POST", { ids: ids.slice(index, index + 100) });
+        result.deleted_count += response.deleted_count;
+        result.failed.push(...response.failed);
+      }
+
+      return result;
+    },
     onSuccess: async ({ deleted_count: deletedCount, failed }) => {
       setSelectedNewsIds(new Set());
       if (failed.length > 0) {
@@ -1241,6 +1326,39 @@ export default function NewsWorkspace() {
     },
     onError: (error: InsightApiError) => {
       toast.error(error.message || "Could not delete the selected posts. Try again.");
+    },
+  });
+
+  const bulkStopMonitoringMutation = useMutation({
+    mutationFn: async (ids: number[]) => {
+      const result = {
+        stopped_count: 0,
+        failed: [] as Array<{ id: number; message: string }>,
+      };
+
+      for (let index = 0; index < ids.length; index += 100) {
+        const response = await insightFetch<{
+          stopped_count: number;
+          failed: Array<{ id: number; message: string }>;
+        }>("/news/bulk-stop-monitoring", "POST", { ids: ids.slice(index, index + 100) });
+        result.stopped_count += response.stopped_count;
+        result.failed.push(...response.failed);
+      }
+
+      return result;
+    },
+    onSuccess: async ({ stopped_count: stoppedCount, failed }) => {
+      setSelectedNewsIds(new Set());
+      if (failed.length > 0) {
+        toast.warning(`${stoppedCount} stopped; ${failed.length} could not be stopped.`);
+      } else {
+        toast.success(`${stoppedCount} ${stoppedCount === 1 ? "story" : "stories"} stopped.`);
+      }
+      await queryClient.invalidateQueries({ queryKey: ["insight-news"] });
+      await queryClient.invalidateQueries({ queryKey: ["insight-rss-source-stats"] });
+    },
+    onError: (error: InsightApiError) => {
+      toast.error(error.message || "Failed to stop selected stories");
     },
   });
 
@@ -1298,6 +1416,34 @@ export default function NewsWorkspace() {
     onError: (error: InsightApiError) => toast.error(error.message || "Could not create the report. Try again."),
   });
 
+  const generateSelectionReportMutation = useMutation({
+    mutationFn: async (ids: number[]) =>
+      insightFetch<{ data: BatchSummaryReport }>("/news/selection-report", "POST", { ids }),
+    onSuccess: ({ data }, ids) => {
+      setSelectionReport(data);
+      setSelectionReportIds(ids);
+      setSelectionReportOpen(true);
+      toast.success(
+        `Report generated for ${ids.length} selected ${ids.length === 1 ? "story" : "stories"}`,
+      );
+    },
+    onError: (error: InsightApiError) =>
+      toast.error(error.message || "Failed to generate selected report"),
+  });
+
+  const generateSourceReportMutation = useMutation({
+    mutationFn: async (source: string) =>
+      insightFetch<{ data: BatchSummaryReport }>("/news/rss-source-report", "POST", { source }),
+    onSuccess: ({ data }, source) => {
+      setSourceReport(data);
+      setSourceReportSource(source);
+      setSourceReportOpen(true);
+      toast.success(`${source} report generated`);
+    },
+    onError: (error: InsightApiError) =>
+      toast.error(error.message || "Failed to generate RSS feed report"),
+  });
+
   const openBatchReportPdf = useCallback(async (batch: AnalysisBatch, download = false) => {
     try {
       const blob = await insightFetch<Blob>(
@@ -1320,6 +1466,46 @@ export default function NewsWorkspace() {
       toast.error(error instanceof Error ? error.message : "Could not open the report. Try again.");
     }
   }, []);
+
+  const downloadSelectionReportPdf = useCallback(async () => {
+    if (selectionReportIds.length === 0) return;
+    try {
+      const blob = await insightFetch<Blob>(
+        "/news/selection-report.pdf",
+        "POST",
+        { ids: selectionReportIds },
+        { responseType: "blob" },
+      );
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `insight-selected-${selectionReportIds.length}-stories-summary.pdf`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to download selected report");
+    }
+  }, [selectionReportIds]);
+
+  const downloadSourceReportPdf = useCallback(async () => {
+    if (!sourceReportSource) return;
+    try {
+      const blob = await insightFetch<Blob>(
+        "/news/rss-source-report.pdf",
+        "POST",
+        { source: sourceReportSource },
+        { responseType: "blob" },
+      );
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${sourceReportSource.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-completed-stories.pdf`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to download RSS feed report");
+    }
+  }, [sourceReportSource]);
 
   const allStories = useMemo(
     () =>
@@ -1364,9 +1550,17 @@ export default function NewsWorkspace() {
   }, [allStories]);
 
   const rssSourceOptions = useMemo(() => {
-    const sources = rssAutomationsQuery.data?.data.map((automation) => automation.source) ?? [];
+    const sources = [
+      ...(rssAutomationsQuery.data?.data.map((automation) => automation.source) ?? []),
+      ...(rssSourceStatsQuery.data?.data.map((stat) => stat.source) ?? []),
+    ];
     return Array.from(new Set(sources)).sort();
-  }, [rssAutomationsQuery.data]);
+  }, [rssAutomationsQuery.data, rssSourceStatsQuery.data]);
+
+  const rssSourceStats = useMemo(
+    () => new Map((rssSourceStatsQuery.data?.data ?? []).map((stat) => [stat.source, stat])),
+    [rssSourceStatsQuery.data],
+  );
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
@@ -1511,7 +1705,8 @@ export default function NewsWorkspace() {
           const visibleIds = filteredItems.flatMap((item) =>
             item.batch ? item.batch.items.map((story) => story.id) : [item.id],
           );
-          const checked = visibleIds.length > 0 && visibleIds.every((id) => selectedNewsIds.has(id));
+          const checked =
+            visibleIds.length > 0 && visibleIds.every((id) => selectedNewsIds.has(id));
           return (
             <input
               type="checkbox"
@@ -1584,6 +1779,8 @@ export default function NewsWorkspace() {
           const tone = toneOf(info.row.original.sentiment?.overall_sentiment) ?? "neutral";
           if (batch) {
             const total = Math.max(batch.total_count, 1);
+            const queuedCount = batch.queued_count ?? 0;
+            const analyzingCount = batch.analyzing_count ?? 0;
             return (
               <div className="min-w-0 space-y-2.5">
                 <div>
@@ -1595,15 +1792,23 @@ export default function NewsWorkspace() {
                 </div>
                 <div
                   className="flex h-1.5 overflow-hidden rounded-full bg-muted"
-                  aria-label={`${batch.done_count} done, ${batch.scraping_count} being analysed, ${batch.failed_count} failed`}
+                  aria-label={`${batch.done_count} done, ${queuedCount} queued, ${batch.scraping_count} scraping, ${analyzingCount} analyzing, ${batch.failed_count} failed`}
                 >
                   <span
                     className="bg-emerald-500"
                     style={{ width: `${(batch.done_count / total) * 100}%` }}
                   />
                   <span
+                    className="bg-sky-400"
+                    style={{ width: `${(queuedCount / total) * 100}%` }}
+                  />
+                  <span
                     className="bg-amber-400"
                     style={{ width: `${(batch.scraping_count / total) * 100}%` }}
+                  />
+                  <span
+                    className="bg-violet-500"
+                    style={{ width: `${(analyzingCount / total) * 100}%` }}
                   />
                   <span
                     className="bg-rose-500"
@@ -1642,7 +1847,22 @@ export default function NewsWorkspace() {
           const batch = info.row.original.batch;
           return (
             <div className="space-y-1.5">
-              <StatusBadge status={getAnalysisStatus(info.getValue())} />
+              <StatusBadge
+                status={getAnalysisStatus(
+                  info.getValue(),
+                  batch ? null : info.row.original.monitoring_status,
+                )}
+              />
+              {!batch &&
+              info.row.original.status === "queued" &&
+              info.row.original.monitoring_status !== "stopped" ? (
+                <p className="max-w-44 text-[11px] leading-4 text-muted-foreground">
+                  Waiting for worker
+                  {info.row.original.queue_position
+                    ? ` · #${info.row.original.queue_position} · ~${info.row.original.estimated_wait_minutes ?? 0} min`
+                    : ""}
+                </p>
+              ) : null}
               {batch ? (
                 <div className="space-y-1.5">
                   <p className="whitespace-nowrap text-[11px] text-muted-foreground">
@@ -1733,13 +1953,24 @@ export default function NewsWorkspace() {
             const expanded = expandedBatchIds.has(batch.id);
             return (
               <div className="flex flex-wrap items-center justify-end gap-2">
-                {batch.report_ready && (
-                  batch.report_status === "ready" ? (
+                {batch.report_ready &&
+                  (batch.report_status === "ready" ? (
                     <>
-                      <Button size="sm" variant="outline" className="rounded-full" onClick={() => setBatchReportTarget(batch)}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="rounded-full"
+                        onClick={() => setBatchReportTarget(batch)}
+                      >
                         <FileText className="size-4" /> View report
                       </Button>
-                      <Button size="sm" variant="ghost" className="rounded-full" title="Download PDF" onClick={() => openBatchReportPdf(batch, true)}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="rounded-full"
+                        title="Download PDF"
+                        onClick={() => openBatchReportPdf(batch, true)}
+                      >
                         <Download className="size-4" />
                       </Button>
                     </>
@@ -1756,8 +1987,7 @@ export default function NewsWorkspace() {
                         : <Sparkles className="size-4" />}
                       Create report
                     </Button>
-                  )
-                )}
+                  ))}
                 <Button
                   size="sm"
                   variant="outline"
@@ -2002,7 +2232,7 @@ export default function NewsWorkspace() {
       </section>
 
       {/* ── Search + Tone filters ── */}
-      <section className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
+      <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <div className="space-y-2">
           <p className="text-sm font-medium text-muted-foreground">Filter and search</p>
           <div className="relative max-w-xl">
@@ -2055,6 +2285,27 @@ export default function NewsWorkspace() {
         ))}
       </section>
 
+      {/* ── Processing status filter ── */}
+      <section className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium text-muted-foreground shrink-0">Status</span>
+        {statusFilterOptions.map((option) => (
+          <Button
+            key={option.value}
+            variant={statusFilter === option.value ? "default" : "outline"}
+            onClick={() => {
+              setStatusFilter(option.value);
+              setSelectedNewsIds(new Set());
+              setPagination((current) =>
+                current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
+              );
+            }}
+            className="rounded-full px-4"
+          >
+            {option.label}
+          </Button>
+        ))}
+      </section>
+
       {/* ── Submission origin filter ── */}
       <section className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -2080,25 +2331,54 @@ export default function NewsWorkspace() {
 
       {/* ── RSS feed filters ── */}
       {originFilter === "rss" && rssSourceOptions.length > 0 && (
-        <section className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-muted-foreground shrink-0">Feed</span>
-          <Button
-            variant={sourceFilter === "all" ? "default" : "outline"}
-            onClick={() => setFeedFilters("rss", "all")}
-            className="rounded-full px-4"
-          >
-            All feeds
-          </Button>
-          {rssSourceOptions.map((src) => (
+        <section className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium text-muted-foreground shrink-0">RSS feed</span>
             <Button
-              key={src}
-              variant={sourceFilter === src ? "default" : "outline"}
-              onClick={() => setFeedFilters("rss", src)}
+              variant={sourceFilter === "all" ? "default" : "outline"}
+              onClick={() => setFeedFilters("rss", "all")}
               className="rounded-full px-4"
             >
-              {src}
+              All RSS feeds
             </Button>
-          ))}
+            {rssSourceOptions.map((src) => (
+              <Button
+                key={src}
+                variant={sourceFilter === src ? "default" : "outline"}
+                onClick={() => setFeedFilters("rss", src)}
+                className="rounded-full px-4"
+              >
+                {src}
+                <Badge variant="secondary" className="ml-1.5 rounded-full tabular-nums">
+                  {rssSourceStats.get(src)?.done_count ?? 0} done
+                </Badge>
+              </Button>
+            ))}
+          </div>
+          {sourceFilter !== "all" && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+              <p className="text-xs text-muted-foreground">
+                {rssSourceStats.get(sourceFilter)?.done_count ?? 0} of{" "}
+                {rssSourceStats.get(sourceFilter)?.total_count ?? 0} stories are complete.
+              </p>
+              <Button
+                size="sm"
+                disabled={
+                  (rssSourceStats.get(sourceFilter)?.done_count ?? 0) === 0 ||
+                  generateSourceReportMutation.isPending
+                }
+                onClick={() => generateSourceReportMutation.mutate(sourceFilter)}
+                className="rounded-full"
+              >
+                {generateSourceReportMutation.isPending ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Sparkles className="size-4" />
+                )}
+                Report {rssSourceStats.get(sourceFilter)?.done_count ?? 0} done
+              </Button>
+            </div>
+          )}
         </section>
       )}
 
@@ -2138,6 +2418,43 @@ export default function NewsWorkspace() {
           <div className="flex flex-wrap items-center gap-2">
             {selectedNewsIds.size > 0 && (
               <>
+                {originFilter === "rss" && sourceFilter === "Impeachment RSS" && (
+                  <Button
+                    variant="outline"
+                    disabled={bulkStopMonitoringMutation.isPending}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Stop analysis and future monitoring for ${selectedNewsIds.size} selected ${selectedNewsIds.size === 1 ? "story" : "stories"}? Completed results will be kept.`,
+                        )
+                      ) {
+                        bulkStopMonitoringMutation.mutate(Array.from(selectedNewsIds));
+                      }
+                    }}
+                    className="border-amber-300 text-amber-700 hover:bg-amber-50 hover:text-amber-800"
+                  >
+                    {bulkStopMonitoringMutation.isPending ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Square className="size-4 fill-current" />
+                    )}
+                    Stop selected ({selectedNewsIds.size})
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  disabled={generateSelectionReportMutation.isPending}
+                  onClick={() =>
+                    generateSelectionReportMutation.mutate(Array.from(selectedNewsIds))
+                  }
+                >
+                  {generateSelectionReportMutation.isPending ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="size-4" />
+                  )}
+                  Generate report ({selectedNewsIds.size})
+                </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     disabled={bulkExportingFormat !== null}
@@ -2203,7 +2520,7 @@ export default function NewsWorkspace() {
               {Array.from({ length: 5 }).map((_, index) => (
                 <div
                   key={index}
-                  className="grid gap-4 px-5 py-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.8fr)_auto] md:items-center"
+                  className="grid min-w-0 gap-3 px-3 py-3 sm:px-5 sm:py-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.8fr)_auto] md:items-center"
                 >
                   <div className="h-4 w-3/4 animate-pulse rounded-full bg-muted" />
                   <div className="h-4 w-4/5 animate-pulse rounded-full bg-muted" />
@@ -2308,7 +2625,12 @@ export default function NewsWorkspace() {
                                         <span className="text-xs font-semibold text-muted-foreground">
                                           Link {index + 1}
                                         </span>
-                                        <StatusBadge status={getAnalysisStatus(story.status)} />
+                                        <StatusBadge
+                                          status={getAnalysisStatus(
+                                            story.status,
+                                            story.monitoring_status,
+                                          )}
+                                        />
                                       </div>
                                       <p className="mt-1 truncate text-sm font-medium text-foreground">
                                         {story.title || story.link}
@@ -2371,12 +2693,29 @@ export default function NewsWorkspace() {
                 </TableBody>
               </Table>
               {/* Pagination */}
-              <div className="flex flex-col gap-4 border-t border-border/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm font-medium text-muted-foreground">
-                  Page {table.getState().pagination.pageIndex + 1} of{" "}
-                  {Math.max(table.getPageCount(), 1)}
-                </p>
-                <div className="flex items-center space-x-2">
+              <div className="flex flex-col gap-3 border-t border-border/70 px-3 py-3 sm:px-5 sm:py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                  <p className="text-sm font-medium text-muted-foreground">
+                    Page {table.getState().pagination.pageIndex + 1} of{" "}
+                    {Math.max(table.getPageCount(), 1)}
+                  </p>
+                  <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                    Rows per page
+                    <select
+                      aria-label="Rows per page"
+                      value={table.getState().pagination.pageSize}
+                      onChange={(event) => table.setPageSize(Number(event.target.value))}
+                      className="h-9 rounded-xl border border-input bg-background px-3 pr-8 font-medium text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                    >
+                      {[10, 25, 50].map((pageSize) => (
+                        <option key={pageSize} value={pageSize}>
+                          {pageSize}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant="outline"
                     className="hidden h-8 w-8 p-0 lg:flex"
@@ -2476,7 +2815,7 @@ export default function NewsWorkspace() {
                     ))}
                   </div>
                   {form.analysis_type === "comprehensive" && (
-                    <div className="grid gap-5 md:grid-cols-[16rem_1fr]">
+                    <div className="grid gap-5 md:grid-cols-[16rem_minmax(0,1fr)]">
                       <div className="space-y-2">
                         <Label htmlFor="track-days">For how many days?</Label>
                         <Input
@@ -2564,16 +2903,16 @@ export default function NewsWorkspace() {
                     </div>
                   ) : null}
                   <div className="space-y-3">
-                    {form.linkEntries.map((entry) => (
+                    {form.linkEntries.map((entry, index) => (
                       <div
                         key={entry.id}
                         className="space-y-2 rounded-2xl border border-border/60 bg-muted/20 p-3"
                       >
-                        <div className="flex gap-3 items-center">
-                          <div className="flex-1">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <div className="min-w-0 basis-full flex-1 sm:basis-40">
                             <Input
                               type="url"
-                              aria-label="Post link"
+                              aria-label={`Post link ${index + 1}`}
                               placeholder="Paste a Facebook post link"
                               value={entry.url}
                               onChange={(e) =>
@@ -2590,8 +2929,8 @@ export default function NewsWorkspace() {
                           <div className="w-32">
                             <Input
                               type="number"
+                              aria-label={`Number of comments to read for post ${index + 1} (leave blank for automatic)`}
                               min="0"
-                              aria-label="Number of comments to read (leave blank for automatic)"
                               placeholder="Comments"
                               value={entry.totalComments}
                               onChange={(e) =>
@@ -2761,7 +3100,7 @@ export default function NewsWorkspace() {
 
             {editorMode === "edit" && (
               <div className="space-y-4 rounded-3xl border border-border/70 bg-muted/30 p-4">
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-medium">Correct the numbers</p>
                     <p className="text-sm text-muted-foreground">
@@ -2900,6 +3239,32 @@ export default function NewsWorkspace() {
         }}
       />
 
+      <BatchReportDialog
+        batch={null}
+        report={selectionReport}
+        loading={generateSelectionReportMutation.isPending}
+        open={selectionReportOpen}
+        title="Selected stories report"
+        onOpenChange={(open) => {
+          setSelectionReportOpen(open);
+          if (!open) setSelectionReport(null);
+        }}
+        onDownload={() => void downloadSelectionReportPdf()}
+      />
+
+      <BatchReportDialog
+        batch={null}
+        report={sourceReport}
+        loading={generateSourceReportMutation.isPending}
+        open={sourceReportOpen}
+        title={`${sourceReportSource ?? "RSS feed"} completed stories report`}
+        onOpenChange={(open) => {
+          setSourceReportOpen(open);
+          if (!open) setSourceReport(null);
+        }}
+        onDownload={() => void downloadSourceReportPdf()}
+      />
+
       {/* ── Details Dialog ── */}
       <Dialog
         open={Boolean(sentimentTarget)}
@@ -2983,6 +3348,11 @@ export default function NewsWorkspace() {
                     <ExternalLink className="size-3.5" />
                     Open post
                   </a>
+                  <CopyTextReportControl
+                    compact
+                    disabled={sentimentTarget.status !== "done"}
+                    buildText={(level) => storyTextReport(sentimentTarget, level)}
+                  />
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-4">
@@ -3021,7 +3391,7 @@ export default function NewsWorkspace() {
 
                 {sentimentTarget.analysis_type === "comprehensive" && (
                   <section className="space-y-3 rounded-3xl border border-border/70 bg-muted/20 p-4">
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="flex items-center gap-2 font-semibold">
                           <Activity className="size-4 text-primary" /> How reactions changed
@@ -3078,8 +3448,8 @@ export default function NewsWorkspace() {
                   snapshots={snapshotsQuery.data?.data ?? []}
                 />
 
-                <div className="grid gap-4 lg:grid-cols-[1.35fr_0.85fr]">
-                  <div className="space-y-4">
+                <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]">
+                  <div className="min-w-0 space-y-4">
                     <div className="space-y-2">
                       <Label htmlFor="detail-title">Title</Label>
                       <Input
@@ -3141,7 +3511,7 @@ export default function NewsWorkspace() {
                             data-report-id={sentimentTarget.sentiment.report_id}
                             className="mt-4 rounded-3xl border border-border/60 bg-card p-5 space-y-4 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300"
                           >
-                            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                            <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 sm:grid-cols-3">
                               {sentimentTarget.sentiment.reaction_tone && (
                                 <div className="space-y-1">
                                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
@@ -3217,7 +3587,7 @@ export default function NewsWorkspace() {
                     )}
                   </div>
 
-                  <div className="space-y-3 rounded-3xl border border-border/70 bg-muted/30 p-4">
+                  <div className="min-w-0 space-y-3 rounded-3xl border border-border/70 bg-muted/30 p-4">
                     <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
                       About this post
                     </p>
@@ -3252,7 +3622,7 @@ export default function NewsWorkspace() {
                           },
                         ] as const
                       ).map(({ label, value }) => (
-                        <div key={label} className="flex items-center justify-between gap-4">
+                        <div key={label} className="flex flex-wrap items-center justify-between gap-3">
                           <span className="text-muted-foreground">{label}</span>
                           <span className="font-medium">{value}</span>
                         </div>

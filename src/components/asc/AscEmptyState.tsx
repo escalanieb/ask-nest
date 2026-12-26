@@ -9,7 +9,7 @@ const SUGGESTIONS = [
 
 export default function AscEmptyState({ onSelect }: { onSelect: (suggestion: string) => void }) {
   return (
-    <div className="flex min-h-full items-center justify-center px-6 py-12">
+    <div className="flex min-h-full items-center justify-center px-3 py-5 sm:px-6 sm:py-12">
       <div className="w-full max-w-2xl text-center">
         <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-team-soft text-team ring-1 ring-team-soft">
           <Scale className="size-6" />
@@ -22,13 +22,13 @@ export default function AscEmptyState({ onSelect }: { onSelect: (suggestion: str
           Ask about bills, public positions, statements, and legislation in the verified office
           knowledge base.
         </p>
-        <div className="mt-7 grid gap-2 sm:grid-cols-2">
+        <div className="mt-4 grid gap-2 sm:mt-7 sm:grid-cols-2">
           {SUGGESTIONS.map((suggestion) => (
             <button
               key={suggestion}
               type="button"
               onClick={() => onSelect(suggestion)}
-              className="group flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left text-[11px] leading-4 text-slate-600 shadow-sm transition hover:border-team hover:bg-team-soft/50 hover:text-slate-800"
+              className="group flex min-h-[44px] items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left text-[11px] leading-4 text-slate-600 shadow-sm transition hover:border-team hover:bg-team-soft/50 hover:text-slate-800"
             >
               <MessageSquareText className="mt-0.5 size-3.5 shrink-0 text-slate-400 group-hover:text-team" />
               {suggestion}

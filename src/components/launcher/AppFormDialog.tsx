@@ -19,13 +19,14 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** Present when editing; absent when adding. */
   app?: TeamApp;
+  finalFocus?: () => HTMLElement | null;
 }
 
-export default function AppFormDialog({ open, onOpenChange, app }: Props) {
+export default function AppFormDialog({ open, onOpenChange, app, finalFocus }: Props) {
   // Remount the form each time the dialog opens so fields start fresh.
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" finalFocus={finalFocus}>
         <AppForm key={app?.id ?? "new"} app={app} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
@@ -54,7 +55,7 @@ function AppForm({ app, onDone }: { app?: TeamApp; onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <form onSubmit={submit} className="grid min-w-0 gap-4">
       <DialogHeader>
         <DialogTitle>{app ? "Edit app" : "Add app"}</DialogTitle>
         <DialogDescription>

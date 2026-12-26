@@ -118,12 +118,12 @@ export default function RecordTable({ dataset, area, prefix, unmatched, onEdit }
       )}
       {!!unmatched && <p className="text-xs text-amber-800">{noShapeNote(unmatched)}</p>}
       <div className="flex flex-wrap items-end gap-2">
-        <label className="min-w-40 flex-1 text-xs font-medium text-slate-700">
+        <label className="min-w-0 basis-full flex-1 text-xs sm:basis-40 font-medium text-slate-700">
           Search records
           <input
             type="search"
             maxLength={200}
-            className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            className="mt-1 block min-h-[44px] w-full rounded-md xl:min-h-0 border border-slate-300 px-3 py-2 text-sm"
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);
@@ -174,8 +174,9 @@ export default function RecordTable({ dataset, area, prefix, unmatched, onEdit }
       )}
       {!!results.data?.data.length && (
         <div
-          className="overflow-x-auto rounded-lg border border-slate-200"
+          className="relative min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-lg border border-slate-200"
           tabIndex={0}
+          role="region"
           aria-label="Scrollable records table"
         >
           <table className="w-full text-sm">
@@ -262,7 +263,7 @@ export default function RecordTable({ dataset, area, prefix, unmatched, onEdit }
         </div>
       )}
       {lastPage > 1 && (
-        <nav aria-label="Record pages" className="flex items-center justify-between text-sm">
+        <nav aria-label="Record pages" className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <button
             type="button"
             disabled={page <= 1}

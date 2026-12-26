@@ -11,16 +11,16 @@ export default function ChroniclesLayout() {
   const atRoot = pathname === "/chronicles" || pathname === "/chronicles/";
   return (
     <main
-      className="flex-1 overflow-y-auto bg-slate-50"
+      className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-slate-50"
       style={{
         backgroundImage:
           "radial-gradient(60rem 18rem at 50% -6rem, var(--color-team-soft), transparent)",
       }}
     >
-      <div className="mx-auto max-w-6xl px-6 py-8 sm:px-10">
+      <div className="mx-auto max-w-6xl px-3 py-5 sm:px-10 sm:py-8">
         <nav
           aria-label="Breadcrumb"
-          className="mb-5 flex items-center gap-1.5 text-sm text-slate-500"
+          className="mb-4 flex flex-wrap items-center gap-1.5 sm:mb-5 text-sm text-slate-500"
         >
           <Link to="/" className="transition hover:text-slate-800">
             Home

@@ -35,20 +35,20 @@ export default function MapStyleControl() {
   ].filter((t) => t.always || source === "imported");
 
   return (
-    <div className="absolute right-3 top-3 z-[1000] text-xs">
+    <div className="pointer-events-none absolute inset-y-3 right-3 z-[1000] flex max-w-[calc(100%-1.5rem)] flex-col items-end text-xs">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 shadow"
+        className="pointer-events-auto min-h-[44px] shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold xl:min-h-0 text-slate-700 shadow"
       >
         Map style
       </button>
       {open && (
-        <div className="mt-1 w-56 space-y-3 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
+        <div className="pointer-events-auto mt-1 w-56 min-h-0 max-w-full space-y-3 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
           <div className="space-y-1.5">
             {toggles.map((t) => (
-              <label key={t.label} className="flex items-center gap-2">
+              <label key={t.label} className="flex min-h-8 items-center gap-2 xl:min-h-0">
                 <input
                   type="checkbox"
                   checked={t.value}
@@ -67,7 +67,7 @@ export default function MapStyleControl() {
                   type="button"
                   aria-pressed={mapAreaLevel === id}
                   onClick={() => chooseLevel(id)}
-                  className={`flex-1 py-1.5 font-medium ${i > 0 ? "border-l border-slate-200" : ""} ${
+                  className={`min-h-[44px] flex-1 py-1.5 font-medium xl:min-h-0 ${i > 0 ? "border-l border-slate-200" : ""} ${
                     mapAreaLevel === id
                       ? "bg-team text-white"
                       : "bg-white text-slate-600 hover:bg-slate-50"

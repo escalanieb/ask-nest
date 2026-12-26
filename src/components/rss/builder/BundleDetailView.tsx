@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
+  BarChart3,
   BookmarkPlus,
   Check,
   Copy,
@@ -43,6 +44,7 @@ import {
   shortTimeAgo,
   SOURCE_KIND_LABELS,
 } from "./builderUtils";
+import BundleComparisonReportDialog from "./BundleComparisonReportDialog";
 
 type DetailTab = "overview" | "filters";
 
@@ -68,19 +70,14 @@ interface Props {
   onDeleted: () => void;
 }
 
-export default function BundleDetailView({
-  bundle,
-  sources,
-  isAdmin,
-  onBack,
-  onDeleted,
-}: Props) {
+export default function BundleDetailView({ bundle, sources, isAdmin, onBack, onDeleted }: Props) {
   const previewQuery = useStudioBundlePreview(bundle.slug);
   const { updateBundle, deleteBundle, refresh } = useRssStudioMutations();
   const feedsQuery = useRssFeeds();
   const { create: createReaderFeed } = useRssFeedMutations();
 
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
+  const [reportOpen, setReportOpen] = useState(false);
   const [name, setName] = useState(bundle.name);
   const [description, setDescription] = useState(bundle.description || "");
   const [sourceIds, setSourceIds] = useState<string[]>(bundle.source_ids);
@@ -120,8 +117,12 @@ export default function BundleDetailView({
     setCleanTitle(bundle.clean_title);
     setWhitelist(bundle.whitelist);
     setBlacklist(bundle.blacklist);
-    setWlFields(bundle.whitelist_fields?.length ? bundle.whitelist_fields : ["title", "description"]);
-    setBlFields(bundle.blacklist_fields?.length ? bundle.blacklist_fields : ["title", "description"]);
+    setWlFields(
+      bundle.whitelist_fields?.length ? bundle.whitelist_fields : ["title", "description"],
+    );
+    setBlFields(
+      bundle.blacklist_fields?.length ? bundle.blacklist_fields : ["title", "description"],
+    );
     setMaxAgeHours(bundle.max_age_hours ?? 168);
     setMaxItems(bundle.max_items ?? 50);
   }, [bundle]);
@@ -157,7 +158,15 @@ export default function BundleDetailView({
       Number(dedupDescs) +
       Number(cleanTitle);
     return globalCount + whitelist.length + blacklist.length;
-  }, [hideNoImage, hideNoDesc, dedupTitles, dedupDescs, cleanTitle, whitelist.length, blacklist.length]);
+  }, [
+    hideNoImage,
+    hideNoDesc,
+    dedupTitles,
+    dedupDescs,
+    cleanTitle,
+    whitelist.length,
+    blacklist.length,
+  ]);
 
   const isDirty = useMemo(() => {
     const arrEq = (a: string[], b: string[]) =>
@@ -213,7 +222,9 @@ export default function BundleDetailView({
       { slug: bundle.slug, data: { starred: !bundle.starred } },
       {
         onSuccess: (updated) =>
-          toast.success(updated.starred ? `Starred ${updated.name}.` : `Unstarred ${updated.name}.`),
+          toast.success(
+            updated.starred ? `Starred ${updated.name}.` : `Unstarred ${updated.name}.`,
+          ),
         onError: (err) => toast.error(rssErrorMessage(err)),
       },
     );
@@ -304,7 +315,7 @@ export default function BundleDetailView({
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Top Header + Sub-tabs */}
       <div className="border-b border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-3.5 pb-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3 pb-2 sm:gap-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <Button type="button" variant="ghost" size="sm" onClick={onBack}>
               <ArrowLeft className="mr-1 size-3.5" />
@@ -340,6 +351,10 @@ export default function BundleDetailView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" onClick={() => setReportOpen(true)}>
+              <BarChart3 className="mr-1.5 size-3.5" />
+              Generate report
+            </Button>
             <Button type="button" variant="outline" size="sm" onClick={copyXml}>
               {copied ? (
                 <Check className="mr-1.5 size-3.5 text-emerald-600" />
@@ -356,7 +371,9 @@ export default function BundleDetailView({
                 disabled={refresh.isPending}
                 onClick={handleRefresh}
               >
-                <RefreshCw className={`mr-1.5 size-3.5 ${refresh.isPending ? "animate-spin" : ""}`} />
+                <RefreshCw
+                  className={`mr-1.5 size-3.5 ${refresh.isPending ? "animate-spin" : ""}`}
+                />
                 Refresh
               </Button>
             )}
@@ -364,7 +381,7 @@ export default function BundleDetailView({
         </div>
 
         {/* Overview | Filters Sub-tabs */}
-        <div className="flex items-center gap-6 px-6" role="tablist" aria-label="Bundle views">
+        <div className="flex flex-wrap items-center gap-x-3 px-3 sm:gap-x-6 sm:px-6" role="tablist" aria-label="Bundle views">
           <button
             type="button"
             role="tab"
@@ -401,8 +418,8 @@ export default function BundleDetailView({
 
       {/* Tab Content */}
       {activeTab === "overview" ? (
-        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-6">
-          <div className="mx-auto flex max-w-6xl flex-col gap-6 lg:flex-row lg:items-start">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-3 sm:p-6">
+          <div className="mx-auto flex max-w-6xl flex-col gap-4 xl:flex-row xl:items-start">
             {/* Left/Main Column: Bundle URL Bar + Article Feed List */}
             <div className="min-w-0 flex-1 space-y-5">
               {/* Prominent Bundle URL Bar */}
@@ -484,7 +501,7 @@ export default function BundleDetailView({
             </div>
 
             {/* Right Sidebar (lg:w-80) */}
-            <aside className="w-full shrink-0 space-y-4 lg:w-80">
+            <aside className="w-full min-w-0 shrink-0 space-y-4 xl:w-80">
               {/* Settings Card */}
               <section
                 aria-label="Bundle settings"
@@ -908,6 +925,12 @@ export default function BundleDetailView({
           </section>
         </div>
       )}
+
+      <BundleComparisonReportDialog
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        bundle={{ slug: bundle.slug, name: bundle.name }}
+      />
 
       {/* Delete Bundle Confirmation */}
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>

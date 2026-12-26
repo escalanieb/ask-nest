@@ -16,7 +16,7 @@ export default function ExploreSidebar() {
     <>
       {both && (
         <div
-          className="flex gap-2 border-b border-slate-200 p-3"
+          className="flex flex-wrap gap-2 border-b border-slate-200 p-3"
           role="group"
           aria-label="Data source"
         >
@@ -26,7 +26,7 @@ export default function ExploreSidebar() {
               type="button"
               aria-pressed={source === s}
               onClick={() => setSource(s)}
-              className={`rounded px-3 py-1.5 text-xs font-medium ${
+              className={`min-h-[44px] rounded px-3 py-1.5 text-xs xl:min-h-0 font-medium ${
                 source === s ? "bg-team text-white" : "border border-slate-200 text-slate-600"
               }`}
             >

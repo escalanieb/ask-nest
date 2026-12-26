@@ -84,13 +84,13 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div className="min-w-0">
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-3 sm:mb-6 sm:gap-4">
+      <div className="min-w-0 max-w-full [overflow-wrap:anywhere]">
         {eyebrow && <p className="mb-1 truncate text-sm font-medium text-team">{eyebrow}</p>}
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-start justify-end gap-2">{actions}</div>}
+      {actions && <div className="flex min-w-0 flex-wrap items-start gap-2 sm:justify-end">{actions}</div>}
     </div>
   );
 }
@@ -104,7 +104,7 @@ export function TimelineTabs({ id }: { id: string }) {
     { label: "Settings", path: "settings", icon: Settings },
   ];
   return (
-    <nav className="mb-6 flex gap-1 border-b border-slate-200" aria-label="Timeline management">
+    <nav className="mb-4 flex flex-wrap gap-1 border-b sm:mb-6 border-slate-200" aria-label="Timeline management">
       {items.map(({ label, path, icon: Icon }) => {
         const to = `/chronicles/timelines/${id}/${path}`;
         const active = pathname === to;
@@ -134,7 +134,7 @@ export function TimelineCardsSkeleton() {
     <div
       role="status"
       aria-label="Fetching timelines"
-      className="grid grid-cols-[repeat(auto-fill,minmax(20rem,1fr))] gap-4"
+      className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3 sm:gap-4"
     >
       {Array.from({ length: 3 }, (_, i) => (
         <div key={i} aria-hidden="true" className={cn(panelClass, "space-y-4 p-5")}>

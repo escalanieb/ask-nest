@@ -123,14 +123,14 @@ export default function DatasetListPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="h-full min-h-0 min-w-0 overflow-x-hidden overflow-y-auto bg-slate-50">
       {template.isError && (
         <p role="alert" className="p-4 text-red-700">
           {template.error.message}
         </p>
       )}
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-white border-b border-slate-200 px-6 py-4 flex items-center gap-4">
+      <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 bg-white px-3 py-2 sm:gap-4 sm:px-6 sm:py-4">
         <Link to="/" className="text-slate-400 hover:text-slate-700 transition-colors">
           <svg
             className="h-5 w-5"
@@ -142,7 +142,7 @@ export default function DatasetListPage() {
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
         </Link>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <h1 className="text-lg font-bold text-slate-800">Datasets</h1>
           <p className="text-xs text-slate-400">
             Your team’s imported data, records and upload history
@@ -165,7 +165,7 @@ export default function DatasetListPage() {
         </Link>
       </header>
 
-      <main className="max-w-6xl mx-auto px-6 py-8">
+      <main className="max-w-6xl mx-auto px-3 py-5 sm:px-6 sm:py-8">
         {notice && (
           <p role="status" className="mb-4 rounded-lg border border-slate-200 bg-white p-3 text-sm">
             {notice}
@@ -277,7 +277,7 @@ export default function DatasetListPage() {
                   ds.is_active ? "border-slate-200" : "border-slate-100 opacity-60"
                 }`}
               >
-                <div className="flex items-start gap-4 p-5">
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-4 p-3 sm:p-5 xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:gap-4">
                   {/* Status dot */}
                   <div
                     className={`mt-1 h-2.5 w-2.5 rounded-full shrink-0 ${ds.is_active ? "bg-green-500" : "bg-slate-300"}`}
@@ -285,7 +285,7 @@ export default function DatasetListPage() {
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="font-semibold text-slate-800 text-sm">{ds.name}</h2>
+                      <h2 className="min-w-0 break-words font-semibold text-slate-800 text-sm">{ds.name}</h2>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${ENTITY_COLORS[ds.entity_type] ?? "bg-slate-100 text-slate-600"}`}
                       >
@@ -303,7 +303,7 @@ export default function DatasetListPage() {
                     {ds.description && (
                       <p className="mt-1 text-xs text-slate-400 line-clamp-1">{ds.description}</p>
                     )}
-                    <div className="mt-2 flex items-center gap-4 text-xs text-slate-400">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
                       {ds.event_metadata && (
                         <span>
                           {ds.event_metadata.date} · {ds.event_metadata.organizer} ·{" "}
@@ -319,7 +319,7 @@ export default function DatasetListPage() {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex max-w-[420px] flex-wrap justify-end items-center gap-2 shrink-0">
+                  <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-2 max-sm:[&_button]:min-h-[44px] xl:col-span-1 xl:max-w-[340px] xl:justify-end">
                     <button
                       onClick={() => template.mutate(ds.id)}
                       disabled={template.isPending}
@@ -396,7 +396,7 @@ export default function DatasetListPage() {
         }}
         aria-labelledby="delete-dataset-title"
         aria-describedby="delete-dataset-help"
-        className="fixed inset-0 m-auto w-[min(92vw,480px)] rounded-xl border border-slate-200 p-6 shadow-xl backdrop:bg-slate-900/50"
+        className="fixed inset-0 m-auto max-h-[calc(var(--keyboard-viewport-height,var(--app-viewport-height))-24px)] w-[min(calc(100%-24px),480px)] overflow-y-auto rounded-xl border border-slate-200 p-4 sm:p-6 shadow-xl backdrop:bg-slate-900/50"
       >
         <form
           onSubmit={(event) => {
@@ -431,7 +431,7 @@ export default function DatasetListPage() {
               Deletion failed. Check the dataset name and retry. {purge.error.message}
             </p>
           )}
-          <div className="mt-5 flex justify-end gap-3">
+          <div className="mt-5 flex flex-wrap justify-end gap-3">
             <button
               type="button"
               disabled={purge.isPending}

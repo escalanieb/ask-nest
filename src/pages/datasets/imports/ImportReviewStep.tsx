@@ -87,7 +87,7 @@ export default function ImportReviewStep({
                       : "Using spreadsheet values"}
                 </span>
               </div>
-              <div className="overflow-x-auto">
+              <div role="region" aria-label="Scrollable conflict fields" tabIndex={0} className="relative min-w-0 max-w-full overflow-x-auto overscroll-x-contain">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-100">
@@ -180,7 +180,7 @@ export default function ImportReviewStep({
         </p>
       )}
       {review.last_page > 1 && (
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             className={secondaryClass}
             disabled={review.page <= 1}

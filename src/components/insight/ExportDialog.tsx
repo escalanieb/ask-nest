@@ -225,9 +225,9 @@ export function ExportDialog({ news, onClose }: ExportDialogProps) {
 
   return (
     <Dialog open={!!news} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+      <DialogContent className="max-w-2xl gap-0 overflow-x-hidden overflow-y-auto p-0">
         {/* Header */}
-        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border/60">
+        <DialogHeader className="border-b border-border/60 px-3 pb-3 pt-4 sm:px-6 sm:pb-4 sm:pt-6">
           <DialogTitle className="flex items-center gap-2 text-base font-semibold">
             <Clipboard className="size-4 text-primary" />
             Copy report
@@ -239,41 +239,41 @@ export function ExportDialog({ news, onClose }: ExportDialogProps) {
 
         <div className="flex min-h-0 flex-col gap-0">
           {/* Optional section toggles */}
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3 border-b border-border/40 bg-muted/30">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border/40 bg-muted/30 px-3 py-2 sm:px-6 sm:py-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mr-2">
               Include:
             </p>
-            <label className="flex cursor-pointer select-none items-center gap-2">
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-foreground/80 sm:min-h-0">
               <input
                 type="checkbox"
                 checked={includeRecoAction}
                 onChange={(event) => setIncludeRecoAction(event.target.checked)}
-                className="size-4 cursor-pointer accent-primary"
+                className="size-4 accent-primary"
               />
-              <span className="text-sm text-foreground/80">What we suggest</span>
+              What we suggest
             </label>
-            <label className="flex cursor-pointer select-none items-center gap-2">
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-foreground/80 sm:min-h-0">
               <input
                 type="checkbox"
                 checked={includeAnalysisReport}
                 onChange={(event) => setIncludeAnalysisReport(event.target.checked)}
-                className="size-4 cursor-pointer accent-primary"
+                className="size-4 accent-primary"
               />
-              <span className="text-sm text-foreground/80">More detail</span>
+              More detail
             </label>
           </div>
 
           {/* Text preview */}
           <textarea
             readOnly
-            aria-label="Report text"
             value={text}
-            className="h-[30rem] min-h-24 w-full shrink resize-none bg-background px-6 py-4 font-mono text-xs leading-relaxed text-foreground/90 focus:outline-none"
+            aria-label="Report text preview"
+            className="h-[min(360px,40dvh)] min-h-24 w-full min-w-0 resize-none bg-background px-3 py-4 font-mono text-xs leading-relaxed text-foreground/90 focus-visible:outline-primary sm:px-6"
             spellCheck={false}
           />
 
           {/* Footer */}
-          <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-border/60 bg-muted/20">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 bg-muted/20 px-3 py-3 sm:px-6 sm:py-4">
             <Button variant="ghost" size="sm" onClick={onClose}>
               Close
             </Button>

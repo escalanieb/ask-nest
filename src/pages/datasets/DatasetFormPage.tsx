@@ -183,16 +183,16 @@ export default function DatasetFormPage() {
 
   if (isEdit && loadingExisting) {
     return (
-      <div className="flex h-screen items-center justify-center text-slate-400 text-sm">
+      <div className="flex h-full items-center justify-center text-slate-400 text-sm">
         Loading…
       </div>
     );
   }
 
   return (
-    <div className="h-screen bg-slate-50 flex flex-col overflow-hidden">
+    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-slate-50">
       {/* ── Top header ── */}
-      <header className="sticky top-0 z-20 bg-white border-b border-slate-200 px-6 py-4 flex items-center gap-4">
+      <header className="z-20 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 bg-white px-3 py-2 sm:gap-4 sm:px-6 sm:py-4">
         <Link to="/datasets" className="text-slate-400 hover:text-slate-700 transition-colors">
           <svg
             className="h-5 w-5"
@@ -204,7 +204,7 @@ export default function DatasetFormPage() {
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
         </Link>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <h1 className="text-lg font-bold text-slate-800">
             {isEdit ? "Edit Dataset" : "New Dataset"}
           </h1>
@@ -218,7 +218,7 @@ export default function DatasetFormPage() {
       </header>
 
       {/* ── Step progress bar ── */}
-      <div className="sticky top-[73px] z-10 bg-white border-b border-slate-100 px-6 py-4">
+      <div className="shrink-0 border-b border-slate-100 bg-white px-3 py-1 sm:px-6 sm:py-4">
         <div className="max-w-3xl mx-auto flex items-center">
           {STEPS.map((step, idx) => {
             const isDone = doneSteps.has(step.id);
@@ -233,7 +233,7 @@ export default function DatasetFormPage() {
                   type="button"
                   disabled={!isReachable}
                   onClick={() => handleJump(step.id)}
-                  className="flex flex-col items-center gap-1.5 group disabled:cursor-not-allowed min-w-[48px]"
+                  className="group flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-1.5 disabled:cursor-not-allowed sm:min-w-[48px]"
                 >
                   <span
                     className={`flex items-center justify-center h-8 w-8 rounded-full border-2 text-xs font-bold transition-all
@@ -285,8 +285,8 @@ export default function DatasetFormPage() {
       </div>
 
       {/* ── Step content ── */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="max-w-3xl w-full mx-auto px-6 py-8">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-3xl px-3 py-4 sm:px-6 sm:py-8">
           {/* STEP 1 — Basic Information */}
           {currentStep === 1 && (
             <StepShell
@@ -323,7 +323,7 @@ export default function DatasetFormPage() {
                   />
                 </Field>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field label="Each record is a…" required>
                     <select
                       className="input"
@@ -408,7 +408,7 @@ export default function DatasetFormPage() {
               <div className="space-y-3">
                 {fields.map((field, i) => (
                   <div key={i} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                    <div className="grid grid-cols-[1fr_1fr_auto_auto_auto] gap-2 items-end">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto_auto] [&>div:nth-child(-n+2)]:col-span-3 sm:[&>div:nth-child(-n+2)]:col-span-1">
                       <div>
                         <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1">
                           Key
@@ -470,7 +470,7 @@ export default function DatasetFormPage() {
                         type="button"
                         onClick={() => removeField(i)}
                         disabled={fields.length === 1}
-                        className="pb-1 text-slate-300 hover:text-red-500 disabled:opacity-20 transition-colors"
+                        className="grid min-h-[44px] min-w-[44px] place-items-center pb-1 text-slate-500 sm:min-h-0 sm:min-w-0 hover:text-red-500 disabled:opacity-20 transition-colors"
                         title="Remove field"
                       >
                         <svg
@@ -574,7 +574,7 @@ export default function DatasetFormPage() {
               error={stepErrors.layer}
             >
               <div className="space-y-5">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field label="Color Field" required>
                     <select
                       className="input"
@@ -681,7 +681,7 @@ export default function DatasetFormPage() {
                 </ReviewSection>
 
                 <ReviewSection label="Field Definitions" onEdit={() => handleJump(2)}>
-                  <div className="overflow-x-auto">
+                  <div role="region" aria-label="Scrollable field preview" tabIndex={0} className="relative max-w-full overflow-x-auto overscroll-x-contain">
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="border-b border-slate-100">
@@ -768,7 +768,7 @@ export default function DatasetFormPage() {
           )}
 
           {/* ── Navigation buttons ── */}
-          <div className="mt-6 flex items-center justify-between">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
             <div>
               {currentStep > 1 ? (
                 <button
@@ -851,7 +851,7 @@ function StepShell({
 }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-      <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-100 bg-slate-50">
+      <div className="flex flex-wrap items-start justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4 border-b border-slate-100 bg-slate-50">
         <div>
           <h2 className="text-sm font-bold text-slate-800">{title}</h2>
           <p className="mt-0.5 text-xs text-slate-400">{hint}</p>
@@ -942,8 +942,8 @@ function ReviewSection({
 
 function ReviewRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-baseline gap-2 py-1.5 text-xs border-b border-slate-50 last:border-0">
-      <span className="w-40 flex-shrink-0 font-medium text-slate-500">{label}</span>
+    <div className="flex flex-col gap-1 py-1.5 text-xs sm:flex-row sm:items-baseline sm:gap-2 border-b border-slate-50 last:border-0">
+      <span className="shrink-0 font-medium sm:w-40 text-slate-500">{label}</span>
       <span className="text-slate-700">{value}</span>
     </div>
   );

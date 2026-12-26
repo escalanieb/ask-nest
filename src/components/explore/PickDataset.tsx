@@ -75,7 +75,7 @@ export default function PickDataset() {
                 type="button"
                 aria-pressed={selected}
                 onClick={() => pick(ds.id, ds.psgc_level, selected)}
-                className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
+                className={`flex min-h-[44px] w-full min-w-0 items-center justify-between gap-2 rounded-lg xl:min-h-0 border px-3 py-2 text-left transition-colors ${
                   selected
                     ? "border-team bg-team text-white"
                     : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"

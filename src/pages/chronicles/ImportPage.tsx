@@ -90,7 +90,7 @@ export default function ImportPage() {
         subtitle="Download this timeline’s template, fill the Entries sheet, and preview every row before importing."
       />
       <TimelineTabs id={id} />
-      <section className={cn(panelClass, "flex flex-col gap-5 p-6")}>
+      <section className={cn(panelClass, "flex min-w-0 flex-col gap-4 p-3 sm:gap-5 sm:p-6")}>
         <FormError>{error || (timeline.error ? (timeline.error as Error).message : "")}</FormError>
         <Button
           variant="outline"
@@ -142,7 +142,7 @@ export default function ImportPage() {
                 : `${result.wouldCreate} valid of ${result.totalRows} rows`}
             </h2>
             {result.errors.length > 0 ? (
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <div role="region" aria-label="Scrollable import results" tabIndex={0} className="relative max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-slate-200">
                 <Table>
                   <TableHeader>
                     <TableRow>

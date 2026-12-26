@@ -3,7 +3,7 @@ import { useAuthStore } from "../../stores/useAuthStore";
 import { canManageDatasets } from "../../lib/datasetPermissions";
 import { useFilterStore } from "../../stores/useFilterStore";
 import { geographicPrefix } from "../../lib/datasetQuery";
-import { useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type KeyboardEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -47,6 +47,28 @@ export default function DatasetRecordsPage() {
   const [selectedRecord, setSelectedRecord] = useState<DatasetRecord | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [editData, setEditData] = useState<Record<string, string>>({});
+  const detailHeading = useRef<HTMLHeadingElement>(null);
+  const recordTrigger = useRef<HTMLTableRowElement>(null);
+  const selectedId = selectedRecord?.id;
+
+  useEffect(() => {
+    if (selectedId !== undefined) detailHeading.current?.focus();
+  }, [selectedId]);
+
+  function openRecord(
+    event: MouseEvent<HTMLTableRowElement> | KeyboardEvent<HTMLTableRowElement>,
+    record: DatasetRecord,
+  ) {
+    recordTrigger.current = event.currentTarget;
+    setSelectedRecord(record);
+    setEditMode(false);
+  }
+
+  function closeRecord() {
+    setSelectedRecord(null);
+    const trigger = recordTrigger.current;
+    requestAnimationFrame(() => trigger?.focus({ preventScroll: true }));
+  }
 
   const { data: dataset } = useQuery({
     queryKey: ["dataset", id],
@@ -112,12 +134,13 @@ export default function DatasetRecordsPage() {
   const fields = dataset?.field_definitions ?? [];
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
+    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-slate-50">
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-white border-b border-slate-200 px-6 py-4 flex items-center gap-4 shrink-0">
+      <header className="z-10 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 bg-white px-3 py-2 sm:gap-4 sm:px-6 sm:py-4">
         <Link
           to={managesDatasets ? "/datasets" : "/"}
-          className="text-slate-400 hover:text-slate-700 transition-colors"
+          aria-label={managesDatasets ? "Back to datasets" : "Back to home"}
+          className="grid min-h-[44px] min-w-[44px] place-items-center text-slate-500 transition-colors hover:text-slate-700 sm:min-h-0 sm:min-w-0"
         >
           <svg
             className="h-5 w-5"
@@ -129,9 +152,11 @@ export default function DatasetRecordsPage() {
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
         </Link>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <h1 className="text-lg font-bold text-slate-800">Records</h1>
-          <p className="text-xs text-slate-400">{dataset?.name ?? "Loading…"}</p>
+          <p className="truncate text-xs text-slate-500" title={dataset?.name}>
+            {dataset?.name ?? "Loading…"}
+          </p>
         </div>
         {managesDatasets && (
           <Link
@@ -151,15 +176,15 @@ export default function DatasetRecordsPage() {
           </button>
         </p>
       )}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {/* Records Table */}
         <div
-          className={`flex flex-col flex-1 overflow-hidden ${selectedRecord ? "w-1/2" : "w-full"}`}
+          className={`${selectedRecord ? "hidden xl:flex" : "flex"} min-h-0 min-w-0 flex-1 flex-col overflow-hidden`}
         >
           {/* Filters */}
-          <div className="flex items-center gap-3 px-6 py-3 bg-white border-b border-slate-100 shrink-0">
+          <div className="grid shrink-0 grid-cols-2 items-center gap-2 border-b border-slate-100 bg-white px-3 py-2 sm:flex sm:flex-wrap sm:gap-3 sm:px-6 sm:py-3">
             <input
-              className="input flex-1 max-w-xs"
+              className="input col-span-2 min-h-[44px] min-w-0 sm:min-h-0 sm:max-w-xs sm:flex-1"
               aria-label="Search records"
               placeholder="Search…"
               value={search}
@@ -170,7 +195,7 @@ export default function DatasetRecordsPage() {
             />
             <select
               aria-label="Record status"
-              className="input w-36"
+              className="input min-h-[44px] min-w-0 sm:min-h-0 sm:w-36"
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value);
@@ -183,7 +208,7 @@ export default function DatasetRecordsPage() {
             </select>
             <select
               aria-label="Location status"
-              className="input w-40"
+              className="input min-h-[44px] min-w-0 sm:min-h-0 sm:w-40"
               value={locationStatus}
               onChange={(e) => {
                 let updated = {};
@@ -214,7 +239,12 @@ export default function DatasetRecordsPage() {
           </div>
 
           {/* Table */}
-          <div className="flex-1 overflow-auto">
+          <div
+            role="region"
+            aria-label="Scrollable dataset records"
+            tabIndex={0}
+            className="relative min-h-0 min-w-0 flex-1 overflow-auto overscroll-x-contain"
+          >
             {isLoading && (
               <div className="flex items-center justify-center py-20 text-slate-400 text-sm">
                 Loading…
@@ -247,14 +277,10 @@ export default function DatasetRecordsPage() {
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          setSelectedRecord(record);
-                          setEditMode(false);
+                          openRecord(e, record);
                         }
                       }}
-                      onClick={() => {
-                        setSelectedRecord(record);
-                        setEditMode(false);
-                      }}
+                      onClick={(event) => openRecord(event, record)}
                       className={`cursor-pointer transition-colors hover:bg-slate-50 ${
                         selectedRecord?.id === record.id ? "bg-indigo-50/50" : ""
                       }`}
@@ -294,7 +320,7 @@ export default function DatasetRecordsPage() {
 
           {/* Pagination */}
           {records && records.last_page > 1 && (
-            <div className="flex items-center justify-between px-6 py-3 border-t border-slate-100 bg-white shrink-0">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-white px-3 py-2 sm:px-6 sm:py-3">
               <button
                 disabled={page === 1}
                 onClick={() => setPage((p) => p - 1)}
@@ -318,16 +344,32 @@ export default function DatasetRecordsPage() {
 
         {/* Detail Panel */}
         {selectedRecord && (
-          <div className="w-[420px] shrink-0 border-l border-slate-200 bg-white flex flex-col overflow-hidden">
+          <section
+            aria-labelledby="dataset-record-heading"
+            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white xl:w-[420px] xl:flex-none xl:border-l xl:border-slate-200"
+          >
             {/* Panel Header */}
-            <div className="flex items-center gap-2 px-5 py-4 border-b border-slate-100 shrink-0">
-              <p className="flex-1 font-semibold text-slate-800 text-sm truncate">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2 sm:px-5 sm:py-4">
+              <button
+                type="button"
+                aria-label="Close record details"
+                onClick={closeRecord}
+                className="min-h-[44px] rounded-md px-2 text-sm text-team xl:hidden"
+              >
+                Back
+              </button>
+              <h2
+                id="dataset-record-heading"
+                ref={detailHeading}
+                tabIndex={-1}
+                className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800"
+              >
                 Record #{selectedRecord.id}
-              </p>
+              </h2>
               {managesDatasets && !editMode && (
                 <button
                   onClick={startEdit}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors"
+                  className="min-h-[44px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 xl:min-h-0"
                 >
                   Edit
                 </button>
@@ -338,7 +380,7 @@ export default function DatasetRecordsPage() {
                     toggleStatus.mutate(selectedRecord.status === "active" ? "inactive" : "active")
                   }
                   disabled={toggleStatus.isPending}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+                  className={`min-h-[44px] rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 xl:min-h-0 ${
                     selectedRecord.status === "active"
                       ? "border-amber-200 text-amber-700 hover:bg-amber-50"
                       : "border-green-200 text-green-700 hover:bg-green-50"
@@ -349,8 +391,8 @@ export default function DatasetRecordsPage() {
               )}
               <button
                 aria-label="Close record details"
-                onClick={() => setSelectedRecord(null)}
-                className="text-slate-300 hover:text-slate-600 transition-colors"
+                onClick={closeRecord}
+                className="hidden text-slate-500 transition-colors hover:text-slate-600 xl:block"
               >
                 <svg
                   className="h-4 w-4"
@@ -364,7 +406,7 @@ export default function DatasetRecordsPage() {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto">
+            <div className="min-h-0 min-w-0 flex-1 overflow-y-auto [overflow-wrap:anywhere]">
               {/* PSGC info */}
               <div className="px-5 py-3 border-b border-slate-50 bg-slate-50/50">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
@@ -439,7 +481,7 @@ export default function DatasetRecordsPage() {
                     {saveEdit.isError && (
                       <p className="text-xs text-red-600">{(saveEdit.error as Error).message}</p>
                     )}
-                    <div className="flex gap-2 pt-2">
+                    <div className="flex flex-wrap gap-2 pt-2">
                       <button
                         onClick={() => setEditMode(false)}
                         className="flex-1 rounded-lg border border-slate-200 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors"
@@ -483,7 +525,7 @@ export default function DatasetRecordsPage() {
                 </div>
               )}
             </div>
-          </div>
+          </section>
         )}
       </div>
     </div>

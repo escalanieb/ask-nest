@@ -228,6 +228,7 @@ async function exerciseGuidedImport(
   if (general) {
     await page.getByRole("radio", { name: /A general dataset/ }).check();
     await page.getByLabel(/^Dataset name/).fill("Synthetic general dataset");
+    await page.getByLabel(/^Record category/).fill("Synthetic participants");
   } else {
     await page.getByLabel(/^Event name/).fill("Synthetic consultation");
     await page.getByLabel(/^Event date/).fill("2026-10-26");
@@ -284,6 +285,7 @@ async function main() {
   });
   try {
     for (const viewport of [
+      { width: 390, height: 844 },
       { width: 768, height: 1024 },
       { width: 1024, height: 768 },
       { width: 1440, height: 900 },
@@ -306,20 +308,36 @@ async function main() {
             ),
           user,
         );
-        await context.route("**/api/**", (route) => {
+        await context.route("**/*", (route) => {
           const url = new URL(route.request().url());
-          return route.fulfill({ json: url.pathname === "/api/auth/me" ? user : [] });
+          if (url.pathname.startsWith("/api/")) {
+            return route.fulfill({ json: url.pathname === "/api/auth/me" ? user : [] });
+          }
+          return url.origin === base ? route.continue() : route.abort();
         });
         const mock = await installImportMocks(context);
         const page = await context.newPage();
         const errors = [];
+        const consoleErrors = [];
         page.on("pageerror", (e) => errors.push(e.stack));
+        page.on("console", (message) => {
+          if (message.type() === "error") consoleErrors.push(message.text());
+        });
         await page.goto(base + "/datasets/import");
         if (general && viewport.width === 1440) mock.loseNextCommitResponse();
         await exerciseGuidedImport(page, {
           general,
           refresh: !general,
           screenshot: `guided-${general ? "general" : "event"}-${viewport.width}`,
+        }).catch(async (error) => {
+          console.error(
+            "Guided import state",
+            page.url(),
+            errors,
+            consoleErrors,
+            (await page.locator("body").innerText()).slice(0, 500),
+          );
+          throw error;
         });
         assert.equal(mock.commits(), 1);
         if (!general) {
@@ -370,6 +388,14 @@ async function main() {
         await page
           .getByRole("button", { name: general ? "Import another file" : "Continue", exact: true })
           .waitFor({ state: "visible" });
+        if (!general && viewport.width === 390) {
+          await page.getByRole("button", { name: "Back", exact: true }).click();
+          await page.getByRole("heading", { name: "Dataset details", exact: true }).waitFor();
+          await page.getByRole("button", { name: "Discard draft", exact: true }).click();
+          await page.getByRole("button", { name: "Discard this draft", exact: true }).click();
+          await page.getByRole("heading", { name: "Choose file", exact: true }).waitFor();
+          assert.ok([...mock.sessions.values()].some((session) => session.state === "discarded"));
+        }
         console.log(
           `${viewport.width}x${viewport.height}: ${general ? "general" : "event"} guided import, recovery, exclusions, error download, result passed`,
         );

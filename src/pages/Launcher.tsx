@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertDialog,
@@ -10,6 +10,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useAuthStore } from "../stores/useAuthStore";
 import { isSafeHref, visibleBuiltIns } from "../lib/appRegistry";
 import { AppTile } from "../components/layout/AppIcons";
@@ -21,7 +27,7 @@ import { appsErrorMessage, type TeamApp } from "../services/api/appsApi";
 const cardClass =
   "group relative flex h-full items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition duration-150 hover:-translate-y-0.5 hover:border-team hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-team";
 
-const gridClass = "grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4";
+const gridClass = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3 sm:gap-4";
 
 function greeting(): string {
   const hour = new Date().getHours();
@@ -95,7 +101,7 @@ function CardBody({
 
 function SectionHeading({ title, hint }: { title: string; hint?: string }) {
   return (
-    <div className="mb-3 flex items-baseline gap-3">
+    <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-500">{title}</h2>
       {hint && <span className="text-xs text-slate-400">{hint}</span>}
       <span className="h-px flex-1 bg-slate-200" aria-hidden="true" />
@@ -113,28 +119,32 @@ export default function Launcher() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<TeamApp | undefined>();
-  const [menuFor, setMenuFor] = useState<number | null>(null);
+  const modalTrigger = useRef<HTMLElement | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [deleting, setDeleting] = useState<TeamApp | null>(null);
   const [deleteError, setDeleteError] = useState("");
 
-  const openForm = (app?: TeamApp) => {
+  const openForm = (trigger: HTMLElement | null, app?: TeamApp) => {
+    modalTrigger.current = trigger;
     setEditing(app);
     setFormOpen(true);
-    setMenuFor(null);
   };
+
+  const returnFocus = () =>
+    modalTrigger.current?.isConnected ? modalTrigger.current : heading.current;
 
   const firstName = user?.name?.trim().split(/\s+/)[0];
 
   return (
     <main
-      className="flex-1 overflow-y-auto bg-slate-50"
+      className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-slate-50"
       style={{
         backgroundImage:
           "radial-gradient(60rem 22rem at 50% -6rem, var(--color-team-soft), transparent)",
       }}
     >
-      <div className="mx-auto max-w-5xl px-6 py-12 sm:px-10">
-        <header className="mb-10">
+      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-10 sm:py-12">
+        <header className="mb-6 sm:mb-10">
           <div className="flex flex-wrap items-center gap-3">
             {user?.team?.name && (
               <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 px-3 py-1 text-xs font-medium text-slate-600 shadow-sm">
@@ -144,14 +154,18 @@ export default function Launcher() {
             )}
             <DevTeamSwitcher />
           </div>
-          <h1 className="mt-4 text-3xl font-semibold tracking-tight text-slate-900">
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            className="mt-4 break-words text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900"
+          >
             {greeting()}
             {firstName ? `, ${firstName}` : ""}
           </h1>
           <p className="mt-1.5 text-slate-500">Choose a tool to get started.</p>
         </header>
 
-        <section aria-label="Tools" className="mb-10">
+        <section aria-label="Tools" className="mb-7 sm:mb-10">
           <SectionHeading title="Tools" />
           <ul className={gridClass}>
             {builtIns.map((app) => (
@@ -187,59 +201,42 @@ export default function Launcher() {
                     href={app.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`${cardClass} ${isAdmin ? "pr-11" : ""}`}
+                    className={`${cardClass} ${isAdmin ? "pr-14 sm:pr-11" : ""}`}
                   >
                     <AppTile label={app.label} custom />
                     <CardBody label={app.label} description={hostOf(app.url)} external />
                   </a>
                   {isAdmin && (
-                    <>
-                      <button
-                        type="button"
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        id={`launcher-manage-${app.id}`}
                         aria-label={`Manage ${app.label}`}
-                        aria-haspopup="menu"
-                        aria-expanded={menuFor === app.id}
-                        onClick={() => setMenuFor(menuFor === app.id ? null : app.id)}
-                        className="absolute bottom-2.5 right-2.5 flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-800"
+                        className="absolute bottom-2 right-2 flex size-[44px] items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800 sm:bottom-2.5 sm:right-2.5 sm:size-7"
                       >
                         <span aria-hidden="true">⋯</span>
-                      </button>
-                      {menuFor === app.id && (
-                        <>
-                          <button
-                            type="button"
-                            aria-label="Close menu"
-                            className="fixed inset-0 z-10 cursor-default"
-                            onClick={() => setMenuFor(null)}
-                          />
-                          <div
-                            role="menu"
-                            className="absolute bottom-11 right-2.5 z-20 w-28 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg"
-                          >
-                            <button
-                              role="menuitem"
-                              type="button"
-                              className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100"
-                              onClick={() => openForm(app)}
-                            >
-                              Edit
-                            </button>
-                            <button
-                              role="menuitem"
-                              type="button"
-                              className="block w-full px-3 py-1.5 text-left text-red-700 hover:bg-red-50"
-                              onClick={() => {
-                                setDeleteError("");
-                                setDeleting(app);
-                                setMenuFor(null);
-                              }}
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onClick={() =>
+                            openForm(document.getElementById(`launcher-manage-${app.id}`), app)
+                          }
+                        >
+                          Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onClick={() => {
+                            modalTrigger.current = document.getElementById(
+                              `launcher-manage-${app.id}`,
+                            );
+                            setDeleteError("");
+                            setDeleting(app);
+                          }}
+                        >
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   )}
                 </li>
               ))}
@@ -248,7 +245,7 @@ export default function Launcher() {
                 <li>
                   <button
                     type="button"
-                    onClick={() => openForm()}
+                    onClick={(event) => openForm(event.currentTarget)}
                     className="group flex h-full min-h-[5.5rem] w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 p-4 text-sm font-medium text-slate-500 transition hover:border-team hover:bg-white hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-team"
                   >
                     <span className="text-xl leading-none" aria-hidden="true">
@@ -269,10 +266,15 @@ export default function Launcher() {
         )}
       </div>
 
-      <AppFormDialog open={formOpen} onOpenChange={setFormOpen} app={editing} />
+      <AppFormDialog
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        app={editing}
+        finalFocus={returnFocus}
+      />
 
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent finalFocus={returnFocus}>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {deleting?.label}?</AlertDialogTitle>
             <AlertDialogDescription>

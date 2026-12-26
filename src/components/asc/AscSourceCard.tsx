@@ -16,7 +16,7 @@ export default function AscSourceCard({ source }: { source: AscSource }) {
       <div className="flex min-w-0 items-start gap-2">
         <FileText aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-[11px] font-semibold leading-4 text-slate-700">
+          <p className="line-clamp-2 break-words text-xs font-semibold leading-4 text-slate-700">
             {source.title}
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -33,9 +33,9 @@ export default function AscSourceCard({ source }: { source: AscSource }) {
               href={source.url}
               target="_blank"
               rel="noreferrer"
-              className="mt-1.5 flex min-w-0 items-center gap-1 text-[10px] text-team hover:text-team hover:underline"
+              className="mt-1.5 flex min-h-[44px] min-w-0 items-center gap-1 text-xs lg:min-h-0 text-team hover:text-team hover:underline"
             >
-              <span className="truncate">{source.url}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{source.url}</span>
               <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
             </a>
           )}

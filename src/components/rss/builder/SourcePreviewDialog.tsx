@@ -93,7 +93,7 @@ export default function SourcePreviewDialog({ source, isAdmin, onOpenChange }: P
               </div>
             </div>
 
-            <div className="max-h-[56vh] space-y-2.5 overflow-y-auto pr-1">
+            <div className="space-y-2.5 sm:max-h-[56dvh] sm:overflow-y-auto sm:pr-1">
               {previewQuery.isLoading && (
                 <p className="py-8 text-center text-sm text-slate-400">Loading cached posts…</p>
               )}

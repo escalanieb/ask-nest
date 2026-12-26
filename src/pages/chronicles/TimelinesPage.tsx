@@ -113,10 +113,10 @@ export default function TimelinesPage() {
       {timelines.isLoading ? (
         <TimelineCardsSkeleton />
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(20rem,1fr))] gap-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3 sm:gap-4">
           {list.map((t) => (
-            <div key={t.id} className={cn(panelClass, "flex flex-col")}>
-              <div className="flex-1 p-5">
+            <div key={t.id} className={cn(panelClass, "flex min-w-0 flex-col")}>
+              <div className="min-w-0 flex-1 p-3 sm:p-5">
                 <div className="flex items-center justify-between gap-3">
                   <StateBadge value={t.status} />
                   <DropdownMenu>
@@ -168,7 +168,7 @@ export default function TimelinesPage() {
                     href={publicUrl(t.slug)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-0.5 inline-flex items-center gap-1 text-sm text-team hover:underline"
+                    className="mt-0.5 inline-flex min-w-0 max-w-full items-center gap-1 break-all text-sm text-team hover:underline"
                   >
                     {t.slug}
                     <ArrowUpRight className="size-3.5" />
@@ -184,7 +184,7 @@ export default function TimelinesPage() {
                   {new Date(t.entries_max_updated_at || t.updated_at || "").toLocaleDateString()}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-3 py-3 sm:px-5">
                 <span className="flex items-center gap-2 text-xs text-slate-500">
                   <List className="size-4" />
                   {t.entries_count ?? 0} entries
@@ -242,7 +242,7 @@ export default function TimelinesPage() {
                 <input type="checkbox" name="withEntries" />
                 Include entries and uploaded images
               </label>
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 <Button
                   type="button"
                   variant="outline"

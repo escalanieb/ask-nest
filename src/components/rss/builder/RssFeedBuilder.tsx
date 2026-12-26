@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Layers, Plus, Radio, Rss, Settings, Star } from "lucide-react";
+import { BarChart3, Layers, Plus, Radio, Rss, Settings, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,10 +12,17 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { rssErrorMessage } from "../../../lib/rssReader";
 import { useRssStudioMutations, useRssStudioState } from "../../../hooks/useRssStudio";
 import type { StudioSettings, StudioSource } from "../../../services/api/rssStudioApi";
 import BundleDetailView from "./BundleDetailView";
+import BundleComparisonReportDialog from "./BundleComparisonReportDialog";
 import BundlesListView from "./BundlesListView";
 import FeedsTableView from "./FeedsTableView";
 import NewSourceModal from "./NewSourceModal";
@@ -38,6 +45,7 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
   const [newFeedOpen, setNewFeedOpen] = useState(false);
   const [previewSource, setPreviewSource] = useState<StudioSource | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [comparisonOpen, setComparisonOpen] = useState(false);
 
   const starredBundles = useMemo(
     () => bundles.filter((b) => b.starred).sort((a, b) => a.name.localeCompare(b.name)),
@@ -52,6 +60,11 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
   const openBundle = (slug: string) => {
     setSection("bundles");
     setSelectedBundleSlug(slug);
+  };
+
+  const openSection = (next: BuilderSection) => {
+    setSection(next);
+    setSelectedBundleSlug(null);
   };
 
   if (stateQuery.isLoading) {
@@ -76,11 +89,55 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col xl:flex-row">
+      <nav aria-label="Feed Builder sections" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-1 xl:hidden">
+        <Button
+          type="button"
+          variant={section === "feeds" && !activeBundle ? "default" : "ghost"}
+          aria-pressed={section === "feeds" && !activeBundle}
+          onClick={() => openSection("feeds")}
+          className="min-h-[44px]"
+        >
+          My Feeds
+        </Button>
+        <Button
+          type="button"
+          variant={section === "bundles" ? "default" : "ghost"}
+          aria-pressed={section === "bundles"}
+          onClick={() => openSection("bundles")}
+          className="min-h-[44px]"
+        >
+          Bundles
+        </Button>
+        {(isAdmin || starredBundles.length > 0) && (
+          <DropdownMenu>
+            <DropdownMenuTrigger className="min-h-[44px] rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              Builder tools
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              {isAdmin && <DropdownMenuItem onClick={() => setNewFeedOpen(true)}>New Feed</DropdownMenuItem>}
+              {isAdmin && state?.settings && (
+                <DropdownMenuItem onClick={() => setSettingsOpen(true)}>Poller settings</DropdownMenuItem>
+              )}
+              {starredBundles.length > 0 && (
+                <>
+                  <DropdownMenuItem onClick={() => setComparisonOpen(true)}>Compare starred</DropdownMenuItem>
+                  {starredBundles.map((bundle) => (
+                    <DropdownMenuItem key={bundle.slug} onClick={() => openBundle(bundle.slug)}>
+                      <Star className="size-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+                      <span className="min-w-0 truncate">{bundle.name}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </nav>
       {/* Left Sidebar */}
       <aside
         aria-label="Feed Builder navigation"
-        className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white xl:w-64"
+        className="hidden min-h-0 w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white xl:flex"
       >
         <div className="p-3.5">
           {isAdmin && (
@@ -100,20 +157,14 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
               icon={<Rss className="size-4" />}
               label="My Feeds"
               count={sources.length}
-              onClick={() => {
-                setSection("feeds");
-                setSelectedBundleSlug(null);
-              }}
+              onClick={() => openSection("feeds")}
             />
             <SidebarNavButton
               active={section === "bundles" && !activeBundle}
               icon={<Layers className="size-4" />}
               label="Bundles"
               count={bundles.length}
-              onClick={() => {
-                setSection("bundles");
-                setSelectedBundleSlug(null);
-              }}
+              onClick={() => openSection("bundles")}
             />
           </nav>
 
@@ -124,9 +175,7 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
               Starred
             </div>
             {starredBundles.length === 0 ? (
-              <p className="px-2.5 text-xs text-slate-400">
-                No starred bundles yet.
-              </p>
+              <p className="px-2.5 text-xs text-slate-400">No starred bundles yet.</p>
             ) : (
               <ul className="space-y-0.5">
                 {starredBundles.map((b) => (
@@ -153,6 +202,18 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
                 ))}
               </ul>
             )}
+            {starredBundles.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3 w-full justify-center"
+                onClick={() => setComparisonOpen(true)}
+              >
+                <BarChart3 className="mr-1.5 size-3.5" />
+                Compare starred
+              </Button>
+            )}
           </div>
         </div>
 
@@ -166,8 +227,8 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
                 }`}
               />
               <span className="truncate">
-                Poller: {state?.poller_status ?? "ok"} · {sources.length} feeds ·{" "}
-                {bundles.length} bundles
+                Poller: {state?.poller_status ?? "ok"} · {sources.length} feeds · {bundles.length}{" "}
+                bundles
               </span>
             </span>
             {isAdmin && state?.settings && (
@@ -186,7 +247,7 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
       </aside>
 
       {/* Main Content */}
-      <section className="flex min-w-0 flex-1 flex-col bg-slate-50">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-slate-50">
         {activeBundle ? (
           <BundleDetailView
             bundle={activeBundle}
@@ -218,14 +279,18 @@ export default function RssFeedBuilder({ isAdmin }: Props) {
         )}
       </section>
 
-      {isAdmin && (
-        <NewSourceModal open={newFeedOpen} onOpenChange={setNewFeedOpen} />
-      )}
+      {isAdmin && <NewSourceModal open={newFeedOpen} onOpenChange={setNewFeedOpen} />}
 
       <SourcePreviewDialog
         source={previewSource}
         isAdmin={isAdmin}
         onOpenChange={(open) => !open && setPreviewSource(null)}
+      />
+
+      <BundleComparisonReportDialog
+        open={comparisonOpen}
+        onOpenChange={setComparisonOpen}
+        bundles={starredBundles.map(({ slug, name }) => ({ slug, name }))}
       />
 
       {isAdmin && state?.settings && (
@@ -257,9 +322,7 @@ function SidebarNavButton({
       type="button"
       onClick={onClick}
       className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
-        active
-          ? "bg-slate-900 text-white"
-          : "text-slate-700 hover:bg-slate-100"
+        active ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"
       }`}
     >
       {icon}

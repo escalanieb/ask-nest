@@ -46,7 +46,7 @@ export function AnalysisFocusFields({
   };
 
   return (
-    <div className={compact ? "space-y-4" : "space-y-5 rounded-2xl border border-border/60 bg-muted/20 p-4"}>
+    <div className={compact ? "space-y-4" : "min-w-0 space-y-4 rounded-2xl border border-border/60 bg-muted/20 p-3 sm:space-y-5 sm:p-4"}>
       <div>
         <Label htmlFor={compact ? "rss-analysis-subject" : "analysis-subject"}>Analysis focus</Label>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">
@@ -76,7 +76,7 @@ export function AnalysisFocusFields({
             <button
               key={preset.name}
               type="button"
-              className="rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:border-primary hover:text-primary"
+              className="min-h-[44px] max-w-full rounded-full border border-border bg-background px-3 py-1.5 text-xs sm:min-h-0 font-medium text-muted-foreground transition hover:border-primary hover:text-primary"
               onClick={() => onContextChange(preset.context(subject.trim() || "the selected subject"))}
             >
               {preset.name}

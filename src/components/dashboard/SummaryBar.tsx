@@ -6,7 +6,7 @@ export default function SummaryBar() {
 
   return (
     <div
-      className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-1.5"
+      className="flex min-h-10 max-h-[30%] shrink-0 flex-wrap items-center gap-2 overflow-y-auto border-b border-slate-200 bg-white px-3 py-1.5 [overflow-wrap:anywhere] xl:max-h-none xl:px-4"
       aria-live="polite"
     >
       <p className="text-sm font-medium text-slate-700">{sentence}</p>
@@ -17,14 +17,14 @@ export default function SummaryBar() {
         chips.map((chip) => (
           <span
             key={chip.id}
-            className="inline-flex items-center gap-1 rounded-full border border-team bg-team-soft py-0.5 pl-2.5 pr-1 text-xs font-medium text-team"
+            className="inline-flex max-w-full items-center gap-1 rounded-full border border-team bg-team-soft py-0.5 pl-2.5 pr-1 text-xs font-medium text-team"
           >
             {chip.label}
             <button
               type="button"
               aria-label={`Remove filter: ${chip.label}`}
               onClick={() => removeChip(chip)}
-              className="flex h-4 w-4 items-center justify-center rounded-full hover:bg-white"
+              className="flex min-h-[32px] min-w-[32px] shrink-0 items-center justify-center rounded-full hover:bg-white xl:min-h-4 xl:min-w-4"
             >
               ×
             </button>
@@ -34,7 +34,7 @@ export default function SummaryBar() {
         <button
           type="button"
           onClick={clearAll}
-          className="text-xs font-semibold text-slate-500 underline hover:text-slate-700"
+          className="min-h-[44px] text-xs font-semibold text-slate-500 underline xl:min-h-0 hover:text-slate-700"
         >
           Clear all
         </button>

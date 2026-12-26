@@ -32,14 +32,14 @@ export default function ImportLayout({
       className="h-full min-h-0 overflow-y-auto bg-slate-50 text-slate-800"
       data-testid="guided-import-scroll"
     >
-      <header className="border-b border-slate-200 bg-white px-5 py-5 lg:px-9">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
+      <header className="border-b border-slate-200 bg-white px-3 py-3 sm:px-5 sm:py-5 lg:px-9">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 sm:gap-4">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <button
               disabled={!!busy}
               onClick={onLeave}
               aria-label="Back to datasets"
-              className="rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50"
+              className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50"
             >
               <ArrowLeft size={18} aria-hidden="true" />
             </button>
@@ -62,15 +62,15 @@ export default function ImportLayout({
           </div>
         </div>
       </header>
-      <main className="mx-auto grid max-w-6xl gap-6 px-5 py-7 lg:grid-cols-[220px_minmax(0,1fr)] lg:px-9 lg:py-9">
+      <main className="mx-auto grid max-w-6xl gap-4 px-3 py-4 sm:gap-6 sm:px-5 sm:py-7 lg:grid-cols-[220px_minmax(0,1fr)] lg:px-9 lg:py-9">
         <aside className="min-w-0">
           <nav aria-label="Import progress" className="lg:sticky lg:top-6">
-            <ol className="flex flex-wrap gap-x-4 gap-y-3 lg:block lg:space-y-5">
+            <ol className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-x-4 sm:gap-y-3 lg:block lg:space-y-5">
               {importSteps.map((label, index) => (
                 <li
                   key={label}
                   aria-current={step === index ? "step" : undefined}
-                  className="flex items-center gap-3"
+                  className="flex min-w-0 items-center gap-2 sm:gap-3"
                 >
                   <span
                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${index < step ? "bg-team/10 text-team" : index === step ? "bg-team text-team-foreground" : "border border-slate-200 bg-white text-slate-400"}`}

@@ -191,7 +191,7 @@ function GuidedImportWorkspace() {
         </div>
       )}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 p-6 lg:p-7">
+        <div className="border-b border-slate-100 p-3 sm:p-6 lg:p-7">
           <p className="text-[11px] font-semibold uppercase tracking-widest text-team">
             Step {flow.step + 1} of {importSteps.length}
           </p>
@@ -218,7 +218,7 @@ function GuidedImportWorkspace() {
         </div>
         <fieldset
           disabled={!!busy || datasets.isLoading}
-          className="min-w-0 p-6 disabled:opacity-70 lg:p-7"
+          className="min-w-0 p-3 disabled:opacity-70 sm:p-6 lg:p-7"
         >
           <legend className="sr-only">{importSteps[flow.step]}</legend>
           <ImportStepContent
@@ -229,7 +229,7 @@ function GuidedImportWorkspace() {
           />
         </fieldset>
         {flow.step < 5 && (
-          <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-6 py-4 lg:px-7">
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-3 py-3 sm:gap-3 sm:px-6 sm:py-4 lg:px-7">
             <button
               type="button"
               className={secondaryClass}
@@ -242,7 +242,7 @@ function GuidedImportWorkspace() {
             <span
               role="status"
               aria-live="polite"
-              className="flex items-center gap-2 text-xs text-slate-500"
+              className="order-first flex basis-full items-center gap-2 text-xs text-slate-500 sm:order-none sm:basis-auto"
             >
               {busy ? (
                 <>

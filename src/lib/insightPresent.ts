@@ -1,7 +1,7 @@
 // Plain-language wording for Insight results.
 
 export type Tone = "positive" | "neutral" | "negative" | "mixed";
-export type AnalysisStatus = "scraping" | "done" | "failed";
+export type AnalysisStatus = "queued" | "scraping" | "analyzing" | "done" | "failed" | "stopped";
 
 const resultLabels: Record<Tone, string> = {
   positive: "Mostly positive",
@@ -18,6 +18,9 @@ export function toneOf(value?: string | null): Tone | null {
 
 export function statusLabel(status: AnalysisStatus): string {
   if (status === "failed") return "Failed";
+  if (status === "queued") return "Queued";
+  if (status === "stopped") return "Stopped";
+  if (status === "analyzing") return "Being analysed";
   return status === "scraping" ? "Being analysed" : "Ready";
 }
 

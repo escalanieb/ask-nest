@@ -87,9 +87,9 @@ export function ElectionCountdown() {
   const { months, weeks, days, hours, minutes, seconds, isPast } = useElectionCountdown();
 
   return (
-    <div className="shrink-0 border-b border-slate-200 bg-gradient-to-br from-team-strong via-team to-team px-5 py-5">
+    <div className="shrink-0 border-b border-slate-200 bg-gradient-to-br from-team-strong via-team to-team px-3 py-3 xl:px-5 xl:py-5">
       {/* Header row */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 xl:mb-4">
         <div>
           <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-team-foreground/80 mb-0.5">
             Countdown to
@@ -114,9 +114,9 @@ export function ElectionCountdown() {
             ].map(({ v, l }) => (
               <div
                 key={l}
-                className="flex flex-col items-center rounded-xl bg-white/10 py-3 ring-1 ring-white/10"
+                className="flex flex-col items-center rounded-xl bg-white/10 py-1.5 xl:py-3 ring-1 ring-white/10"
               >
-                <span className="text-3xl font-bold tabular-nums text-white leading-none">
+                <span className="text-xl font-bold tabular-nums xl:text-3xl text-white leading-none">
                   {pad(v)}
                 </span>
                 <span className="mt-1 text-[9px] font-semibold uppercase tracking-widest text-team-foreground/80">

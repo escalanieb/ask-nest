@@ -7,5 +7,9 @@ import { TalaCallback } from "@tala/sso-react";
  * The parent Login page then calls the backend to exchange the code.
  */
 export default function TalaCallbackPage() {
-  return <TalaCallback />;
+  return (
+    <main className="app-frame overflow-y-auto">
+      <TalaCallback />
+    </main>
+  );
 }

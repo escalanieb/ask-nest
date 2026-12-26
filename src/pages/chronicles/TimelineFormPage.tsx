@@ -117,7 +117,7 @@ function TimelineForm({ id, initial }: { id?: string; initial: ChroniclesTimelin
         />
       )}
 
-      <form onSubmit={save} className={cn(panelClass, "flex flex-col gap-5 p-6")}>
+      <form onSubmit={save} className={cn(panelClass, "flex min-w-0 flex-col gap-4 p-3 sm:gap-5 sm:p-6")}>
         <FormError>{error}</FormError>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Name">
@@ -196,7 +196,7 @@ function TimelineForm({ id, initial }: { id?: string; initial: ChroniclesTimelin
         />
         <div className="flex flex-col gap-3">
           {config.categories.map((category, index) => (
-            <div key={index} className="grid items-end gap-3 sm:grid-cols-[1fr_1.5fr_6rem_auto]">
+            <div key={index} className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_6rem_auto]">
               {(["key", "label", "color"] as const).map((key) => (
                 <Field key={key} label={key[0].toUpperCase() + key.slice(1)}>
                   <Input

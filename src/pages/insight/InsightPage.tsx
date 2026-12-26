@@ -150,10 +150,10 @@ function InsightLoginGate({
   }
 
   return (
-    <div className="flex flex-1 items-center justify-center bg-[#f0f8ff] px-4">
-      <div className="w-full max-w-sm">
+    <div className="min-h-0 flex-1 overflow-y-auto bg-[#f0f8ff] px-3 py-4">
+      <div className="mx-auto flex min-h-full w-full max-w-sm flex-col justify-center">
         {/* Card */}
-        <div className="rounded-3xl border border-[#e5e7eb] bg-white p-8 shadow-lg">
+        <div className="rounded-3xl border border-[#e5e7eb] bg-white p-4 shadow-lg sm:p-8">
           {/* Icon + heading */}
           <div className="mb-6 flex flex-col items-center gap-3 text-center">
             <div className="flex size-12 items-center justify-center rounded-2xl bg-emerald-500/10">
@@ -196,7 +196,7 @@ function InsightLoginGate({
             loginUrl={`${INSIGHT_API_BASE}/auth/tala/redirect`}
             onSuccess={handleTalaSuccess}
             onLoginError={(err) => setError(err)}
-            className="w-full justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 font-semibold py-2 px-4 shadow transition-colors"
+            className="min-h-[44px] w-full justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 font-semibold py-2 px-4 shadow transition-colors"
           />
 
           {/* Divider */}
@@ -242,7 +242,7 @@ function InsightLoginGate({
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-lg border border-[#e5e7eb] py-2 text-sm font-semibold text-[#374151] transition-colors hover:bg-slate-50 disabled:opacity-50"
+              className="min-h-[44px] w-full rounded-lg border border-[#e5e7eb] py-2 text-sm font-semibold text-[#374151] transition-colors hover:bg-slate-50 disabled:opacity-50"
             >
               {loading ? "Signing in…" : "Sign in"}
             </button>
@@ -309,10 +309,10 @@ export default function InsightPage() {
     <QueryClientProvider client={insightQueryClient}>
       <Toaster position="top-right" richColors />
 
-      <div className="flex h-full flex-col overflow-hidden bg-[#f0f8ff]">
+      <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[#f0f8ff]">
         {/* Page header */}
-        <header className="shrink-0 sticky top-0 z-10 border-b border-[#e5e7eb] bg-white/80 backdrop-blur-sm px-8 py-4">
-          <div className="flex items-center justify-between">
+        <header className="shrink-0 sticky top-0 z-10 border-b border-[#e5e7eb] bg-white/80 backdrop-blur-sm px-3 py-2 sm:px-8 sm:py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <div className="flex size-8 items-center justify-center rounded-xl bg-emerald-500/10">
                 <svg
@@ -349,7 +349,7 @@ export default function InsightPage() {
 
         {/* Body */}
         {hasToken ? (
-          <main className="flex-1 overflow-y-auto px-8 py-8 min-w-0">
+          <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 py-4 sm:px-8 sm:py-8">
             <NewsWorkspace />
           </main>
         ) : (

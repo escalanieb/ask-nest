@@ -27,7 +27,7 @@ export default function AscChatInput({ onSend, onStop, isStreaming, isLoading }:
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       submit();
     }
@@ -36,7 +36,7 @@ export default function AscChatInput({ onSend, onStop, isStreaming, isLoading }:
   return (
     <form
       onSubmit={submit}
-      className="border-t border-slate-200 bg-white/95 px-5 py-4 backdrop-blur"
+      className="shrink-0 border-t border-slate-200 bg-white/95 px-3 py-2 backdrop-blur sm:px-5 sm:py-4"
     >
       <div className="mx-auto flex max-w-4xl items-end gap-2 rounded-2xl border border-slate-300 bg-white p-2 shadow-sm focus-within:border-team focus-within:ring-2 focus-within:ring-team-soft">
         <textarea
@@ -48,14 +48,14 @@ export default function AscChatInput({ onSend, onStop, isStreaming, isLoading }:
           rows={1}
           aria-label="Message ASC GPT"
           placeholder="Ask about Senator Cayetano's legislation, positions, or statements..."
-          className="max-h-[108px] min-h-9 flex-1 resize-none bg-transparent px-2 py-2 text-[12px] leading-5 text-slate-800 outline-none placeholder:text-slate-400 disabled:cursor-wait"
+          className="max-h-[108px] min-h-[44px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-[16px] leading-5 text-slate-800 outline-none placeholder:text-slate-400 disabled:cursor-wait lg:min-h-9 lg:text-[12px]"
         />
         <button
           type={isStreaming ? "button" : "submit"}
           onClick={isStreaming ? onStop : undefined}
           disabled={!isStreaming && (!value.trim() || isLoading)}
           aria-label={isStreaming ? "Stop response" : "Send message"}
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-team text-team-foreground transition-colors hover:bg-team-strong disabled:cursor-not-allowed disabled:bg-slate-300"
+          className="flex size-[44px] shrink-0 items-center justify-center rounded-full bg-team text-team-foreground transition-colors hover:bg-team-strong disabled:cursor-not-allowed disabled:bg-slate-300 lg:size-9"
         >
           {isStreaming ? (
             <Square className="size-3.5 fill-current" />
