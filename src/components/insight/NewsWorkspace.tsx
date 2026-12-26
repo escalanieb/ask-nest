@@ -341,6 +341,10 @@ function toFormState(item?: NewsItem | null): NewsFormState {
   };
 }
 
+// INSIGHT accepts at most this many posts in one export or report request.
+const MAX_SELECTION = 500;
+const SELECT_ALL_PAGE_SIZE = 100;
+
 function chartLabelIndices(totalPoints: number, maxLabels = 10): Set<number> {
   if (totalPoints <= maxLabels) {
     return new Set(Array.from({ length: totalPoints }, (_, index) => index));
@@ -1148,6 +1152,7 @@ export default function NewsWorkspace() {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [expandedBatchIds, setExpandedBatchIds] = useState<Set<number>>(() => new Set());
   const [selectedNewsIds, setSelectedNewsIds] = useState<Set<number>>(() => new Set());
+  const [selectingAll, setSelectingAll] = useState(false);
   const [showAdvancedReport, setShowAdvancedReport] = useState(false);
   const deferredSearch = useDeferredValue(search.trim());
 
@@ -1177,6 +1182,20 @@ export default function NewsWorkspace() {
     setPagination((current) => (current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }));
   }, []);
 
+  // The server-side filters of the posts list, shared by the page query and "select all".
+  const feedParams = useCallback(
+    (page: number, perPage: number) => {
+      const params = new URLSearchParams({ page: String(page), per_page: String(perPage) });
+      if (analysisFilter !== "all") params.set("analysis_type", analysisFilter);
+      if (statusFilter !== "all") params.set("status", statusFilter);
+      if (originFilter !== "all") params.set("origin", originFilter);
+      if (sourceFilter !== "all") params.set("source", sourceFilter);
+      if (deferredSearch) params.set("q", deferredSearch);
+      return params.toString();
+    },
+    [analysisFilter, statusFilter, originFilter, sourceFilter, deferredSearch],
+  );
+
   const newsQuery = useQuery({
     queryKey: [
       "insight-news",
@@ -1188,18 +1207,10 @@ export default function NewsWorkspace() {
       pagination.pageIndex,
       pagination.pageSize,
     ],
-    queryFn: async () => {
-      const params = new URLSearchParams({
-        page: String(pagination.pageIndex + 1),
-        per_page: String(pagination.pageSize),
-      });
-      if (analysisFilter !== "all") params.set("analysis_type", analysisFilter);
-      if (statusFilter !== "all") params.set("status", statusFilter);
-      if (originFilter !== "all") params.set("origin", originFilter);
-      if (sourceFilter !== "all") params.set("source", sourceFilter);
-      if (deferredSearch) params.set("q", deferredSearch);
-      return insightFetch<PaginatedNewsFeedResponse>(`/news/feed?${params.toString()}`);
-    },
+    queryFn: async () =>
+      insightFetch<PaginatedNewsFeedResponse>(
+        `/news/feed?${feedParams(pagination.pageIndex + 1, pagination.pageSize)}`,
+      ),
     // Poll quickly while anything on the page is still in progress, so status changes show without a manual refresh.
     refetchInterval: (query) =>
       (query.state.data?.data ?? []).some((entry) =>
@@ -1640,6 +1651,48 @@ export default function NewsWorkspace() {
     },
     [],
   );
+
+  /** Selects every post matching the current filters on all pages, up to INSIGHT's limit. */
+  const selectAllMatching = useCallback(async () => {
+    setSelectingAll(true);
+    try {
+      const ids = new Set<number>();
+      let truncated = false;
+      for (let page = 1; ; page += 1) {
+        const response = await insightFetch<PaginatedNewsFeedResponse>(
+          `/news/feed?${feedParams(page, SELECT_ALL_PAGE_SIZE)}`,
+        );
+        for (const entry of response.data) {
+          const stories = entry.type === "story" ? [entry.story] : entry.batch.items;
+          // Same rule as the page checkbox: a batch row is picked whole when any story matches the tone.
+          if (
+            toneFilter !== "all" &&
+            !stories.some((story) => toneOf(story.sentiment?.overall_sentiment) === toneFilter)
+          )
+            continue;
+          for (const story of stories) ids.add(story.id);
+        }
+        if (ids.size > MAX_SELECTION) {
+          truncated = true;
+          break;
+        }
+        if (page >= (response.meta?.last_page ?? page)) break;
+      }
+      const selected = Array.from(ids).slice(0, MAX_SELECTION);
+      setSelectedNewsIds(new Set(selected));
+      if (truncated) {
+        toast.info(
+          `Selected the first ${MAX_SELECTION} matching posts. Exports and reports take at most ${MAX_SELECTION} at a time; narrow the filters to reach the rest.`,
+        );
+      } else {
+        toast.success(`Selected ${selected.length} ${selected.length === 1 ? "post" : "posts"}`);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not select all posts. Try again.");
+    } finally {
+      setSelectingAll(false);
+    }
+  }, [feedParams, toneFilter]);
 
   const downloadBulkExport = useCallback(
     async (format: "xlsx" | "csv") => {
@@ -2494,14 +2547,38 @@ export default function NewsWorkspace() {
           </div>
         </div>
         <div>
-          <p className="text-sm text-muted-foreground">
-            Showing{" "}
-            <span className="font-medium text-foreground">{table.getRowModel().rows.length}</span>{" "}
-            of{" "}
-            <span className="font-medium text-foreground">
-              {newsQuery.data?.meta?.total ?? items.length}
-            </span>
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <p>
+              Showing{" "}
+              <span className="font-medium text-foreground">{table.getRowModel().rows.length}</span>{" "}
+              of{" "}
+              <span className="font-medium text-foreground">
+                {newsQuery.data?.meta?.total ?? items.length}
+              </span>
+            </p>
+            {(newsQuery.data?.meta?.total ?? 0) > 0 && (
+              <button
+                type="button"
+                disabled={selectingAll}
+                onClick={() => void selectAllMatching()}
+                className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline disabled:cursor-wait disabled:opacity-60"
+              >
+                {selectingAll && <Loader2 className="size-3.5 animate-spin" />}
+                {toneFilter === "all"
+                  ? `Select all ${newsQuery.data?.meta?.total} matching posts`
+                  : "Select all matching posts"}
+              </button>
+            )}
+            {selectedNewsIds.size > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedNewsIds(new Set())}
+                className="font-medium text-muted-foreground hover:text-foreground hover:underline"
+              >
+                Clear selection ({selectedNewsIds.size})
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="overflow-hidden rounded-4xl border border-border/70 bg-background/80 shadow-lg">
