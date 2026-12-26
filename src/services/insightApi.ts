@@ -60,7 +60,7 @@ export async function ensureInsightToken(): Promise<string> {
     body: JSON.stringify({ tala_token: talaToken }),
   })
     .then(async (res) => {
-      if ([401, 403].includes(res.status)) {
+      if (res.status === 403) {
         window.dispatchEvent(new Event("insight-access-denied"));
       }
       if (!res.ok) {
@@ -122,9 +122,14 @@ export async function insightFetch<T>(
 
   const res = await sessionFetch(`${getBaseUrl()}${url}`, config);
 
-  if ([401, 403].includes(res.status)) {
+  if (res.status === 403) {
     clearInsightToken();
     window.dispatchEvent(new Event("insight-access-denied"));
+  }
+  // Only a request that sent a token can have an expired session; a wrong password is not one.
+  if (res.status === 401 && token) {
+    clearInsightToken();
+    window.dispatchEvent(new Event("insight-session-expired"));
   }
   if (!res.ok) {
     const errorBody = await readErrorResponse(res);

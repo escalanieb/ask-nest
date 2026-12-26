@@ -1,6 +1,8 @@
 import { BarChart3, Download, ExternalLink, FileText } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { customScrollbar } from "@/lib/scrollbar";
+import { riskLabel } from "@/lib/insightPresent";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -57,13 +59,13 @@ export function BatchReportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto p-6 sm:max-w-6xl">
-        <DialogHeader className="pr-8">
+      <DialogContent className="h-[min(60rem,calc(100dvh-2rem))] grid-rows-[auto_minmax(0,1fr)] gap-4 overflow-hidden p-4 sm:max-w-6xl sm:p-6">
+        <DialogHeader className="pr-10">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <DialogTitle>{batch?.name ?? "Batch report"}</DialogTitle>
               <DialogDescription className="mt-1">
-                Consolidated analysis, visual trends, and source-level raw data.
+                Results for all the links together.
               </DialogDescription>
             </div>
             <Button type="button" variant="outline" disabled={!report} onClick={onDownload}>
@@ -72,6 +74,7 @@ export function BatchReportDialog({
           </div>
         </DialogHeader>
 
+        <div className={`min-h-0 overflow-y-auto overscroll-contain pr-1 ${customScrollbar}`}>
         {loading ? (
           <div className="flex min-h-72 items-center justify-center text-sm text-muted-foreground">
             Loading report…
@@ -86,7 +89,7 @@ export function BatchReportDialog({
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="secondary">{report.completed_items} completed</Badge>
                 <Badge variant="outline">{report.failed_items} failed</Badge>
-                <Badge variant="outline">Highest risk {report.highest_risk_level}/5</Badge>
+                <Badge variant="outline">Highest {riskLabel(report.highest_risk_level).toLowerCase()}</Badge>
                 {report.analysis_subject ? <Badge>{report.analysis_subject}</Badge> : null}
               </div>
               <p className="mt-4 max-w-4xl text-sm leading-6 text-foreground/90">
@@ -97,10 +100,10 @@ export function BatchReportDialog({
             <section className="space-y-4">
               <div>
                 <h3 className="flex items-center gap-2 font-semibold">
-                  <BarChart3 className="size-4 text-primary" /> Overall analysis
+                  <BarChart3 className="size-4 text-primary" /> Overall result
                 </h3>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Arithmetic average across completed links.
+                  Average of the links that are ready.
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
@@ -115,7 +118,7 @@ export function BatchReportDialog({
                   </div>
                 ))}
               </div>
-              <div className="flex h-5 overflow-hidden rounded-full bg-muted" aria-label="Aggregate sentiment distribution">
+              <div className="flex h-5 overflow-hidden rounded-full bg-muted" aria-label="Share of positive, negative and neutral reactions">
                 <div className="bg-emerald-500" style={{ width: `${report.average_sentiment.positive}%` }} title={`Positive ${report.average_sentiment.positive}%`} />
                 <div className="bg-rose-500" style={{ width: `${report.average_sentiment.negative}%` }} title={`Negative ${report.average_sentiment.negative}%`} />
                 <div className="bg-slate-500" style={{ width: `${report.average_sentiment.neutral}%` }} title={`Neutral ${report.average_sentiment.neutral}%`} />
@@ -125,9 +128,9 @@ export function BatchReportDialog({
             {(report.round_trends?.length ?? 0) > 1 ? (
               <section className="space-y-3 rounded-3xl border border-border/70 p-5">
                 <div>
-                  <h3 className="font-semibold">Overall round trends</h3>
+                  <h3 className="font-semibold">Change over time</h3>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Average sentiment across links plus total engagement captured in each round.
+                    Average across the links, with reactions and comments for each round.
                   </p>
                 </div>
                 {report.round_trends?.map((round) => (
@@ -147,7 +150,7 @@ export function BatchReportDialog({
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground lg:justify-end">
-                      <Badge variant="outline">Risk {round.risk_level}/5</Badge>
+                      <Badge variant="outline">{riskLabel(round.risk_level)}</Badge>
                       <Badge variant="outline">{number(round.analyzed_comments)} comments</Badge>
                       <Badge variant="outline">{number(round.reaction_count)} reactions</Badge>
                     </div>
@@ -159,7 +162,7 @@ export function BatchReportDialog({
             <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
               {([
                 ["Platform comments", rawTotals.platform_comments],
-                ["Analyzed comments", rawTotals.analyzed_comments],
+                ["Comments read", rawTotals.analyzed_comments],
                 ["Stored comments", rawTotals.stored_comments],
                 ["Reactions", rawTotals.reactions],
                 ["Views", rawTotals.views],
@@ -191,10 +194,10 @@ export function BatchReportDialog({
             <section className="space-y-3">
               <div>
                 <h3 className="flex items-center gap-2 font-semibold">
-                  <FileText className="size-4 text-primary" /> Raw data by link
+                  <FileText className="size-4 text-primary" /> Numbers and comments by link
                 </h3>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Expand a link to inspect every stored round and analyzed comment sample.
+                  Open a link to see each round and the comments read.
                 </p>
               </div>
               {links.map((link) => (
@@ -202,12 +205,12 @@ export function BatchReportDialog({
                   <summary className="cursor-pointer list-none">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <p className="font-medium leading-6">{link.title}</p>
+                        <p className="wrap-anywhere font-medium leading-6">{link.title}</p>
                         <p className="mt-1 truncate text-xs text-muted-foreground">{link.link}</p>
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <Badge variant="outline" className="capitalize">{link.overall_sentiment}</Badge>
-                        <Badge variant="outline">Risk {link.risk_level}/5</Badge>
+                        <Badge variant="outline">{riskLabel(link.risk_level)}</Badge>
                         <Badge variant="secondary">{link.rounds.length} round{link.rounds.length === 1 ? "" : "s"}</Badge>
                         <Badge variant="secondary">{link.stored_comment_count} stored comments</Badge>
                       </div>
@@ -215,12 +218,12 @@ export function BatchReportDialog({
                   </summary>
                   <div className="mt-4 space-y-4 border-t pt-4">
                     <a href={link.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
-                      <ExternalLink className="size-3" /> Open source
+                      <ExternalLink className="size-3" /> Open post
                     </a>
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[820px] text-left text-xs">
                         <thead className="border-b text-muted-foreground">
-                          <tr><th className="p-2">Round</th><th className="p-2">Captured</th><th className="p-2">Sentiment</th><th className="p-2">Positive</th><th className="p-2">Negative</th><th className="p-2">Neutral</th><th className="p-2">Risk</th><th className="p-2">Comments</th><th className="p-2">Reactions</th><th className="p-2">Views</th><th className="p-2">Shares</th></tr>
+                          <tr><th className="p-2">Round</th><th className="p-2">Captured</th><th className="p-2">Overall</th><th className="p-2">Positive</th><th className="p-2">Negative</th><th className="p-2">Neutral</th><th className="p-2">Risk</th><th className="p-2">Comments</th><th className="p-2">Reactions</th><th className="p-2">Views</th><th className="p-2">Shares</th></tr>
                         </thead>
                         <tbody>
                           {link.rounds.map((round) => (
@@ -243,11 +246,11 @@ export function BatchReportDialog({
                           Round {round.round_number} comments ({round.comments.length})
                         </summary>
                         {round.comments.length ? (
-                          <ol className="mt-3 max-h-80 list-decimal space-y-2 overflow-y-auto pl-5 text-xs leading-5 text-muted-foreground">
+                          <ol className="mt-3 max-h-80 list-decimal space-y-2 overflow-y-auto pl-10 pr-2 wrap-anywhere text-xs leading-5 text-muted-foreground">
                             {round.comments.map((comment, index) => <li key={index}>{comment}</li>)}
                           </ol>
                         ) : (
-                          <p className="mt-3 text-xs text-muted-foreground">Comment text was not retained for this analysis round.</p>
+                          <p className="mt-3 text-xs text-muted-foreground">The comments for this round were not saved.</p>
                         )}
                       </details>
                     ))}
@@ -257,6 +260,7 @@ export function BatchReportDialog({
             </section>
           </div>
         )}
+        </div>
       </DialogContent>
     </Dialog>
   );

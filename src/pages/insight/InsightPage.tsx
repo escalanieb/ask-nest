@@ -1,5 +1,5 @@
 import { sessionFetch, sessionQueryHash } from "../../lib/session";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
 import { TalaLoginButton } from "@tala/sso-react";
@@ -46,16 +46,24 @@ function getParentTalaToken(): string | null {
 
 // ── Login Gate ────────────────────────────────────────────────────────────────
 
-function InsightLoginGate({ onAuthenticated }: { onAuthenticated: () => void }) {
+function InsightLoginGate({
+  onAuthenticated,
+  notice,
+  autoSignIn,
+}: {
+  onAuthenticated: () => void;
+  notice: string;
+  autoSignIn: boolean;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(() => Boolean(getParentTalaToken()));
+  const [loading, setLoading] = useState(() => autoSignIn && Boolean(getParentTalaToken()));
   const [error, setError] = useState("");
 
   // Attempt auto-login using parent token on mount
   useEffect(() => {
     const parentToken = getParentTalaToken();
-    if (!parentToken) return;
+    if (!autoSignIn || !parentToken) return;
 
     sessionFetch(`${INSIGHT_API_BASE}/auth/tala/token`, {
       method: "POST",
@@ -68,7 +76,7 @@ function InsightLoginGate({ onAuthenticated }: { onAuthenticated: () => void }) 
       .then((res) => {
         if (res.status === 403) {
           window.dispatchEvent(new Event("insight-access-denied"));
-          throw new Error("INSIGHT is available to communications only.");
+          throw new Error("INSIGHT is for the communications team.");
         }
         if (!res.ok) throw new Error();
         return res.json();
@@ -83,7 +91,7 @@ function InsightLoginGate({ onAuthenticated }: { onAuthenticated: () => void }) 
         // Silent failure — do nothing, show regular login gate
       })
       .finally(() => setLoading(false));
-  }, [onAuthenticated]);
+  }, [onAuthenticated, autoSignIn]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -99,7 +107,7 @@ function InsightLoginGate({ onAuthenticated }: { onAuthenticated: () => void }) 
       onAuthenticated();
     } catch (err) {
       const apiErr = err as InsightApiError;
-      setError(apiErr.message || "Login failed. Check your INSIGHT credentials.");
+      setError(apiErr.message || "Could not sign in. Check your email and password.");
     } finally {
       setLoading(false);
     }
@@ -113,7 +121,7 @@ function InsightLoginGate({ onAuthenticated }: { onAuthenticated: () => void }) 
     })
       .then((res) => {
         if (!res.ok) {
-          throw new Error("TALA authentication on INSIGHT failed.");
+          throw new Error("TALA sign-in did not work. Try again.");
         }
         return res.json();
       })
@@ -123,11 +131,11 @@ function InsightLoginGate({ onAuthenticated }: { onAuthenticated: () => void }) 
           toast.success(`Welcome via TALA, ${json.data.user?.name || "User"}`);
           onAuthenticated();
         } else {
-          setError(json?.error ?? "TALA callback returned invalid data.");
+          setError(json?.error ?? "TALA sign-in did not work. Try again.");
         }
       })
       .catch((err) =>
-        setError(err instanceof Error ? err.message : "Network error during TALA login."),
+        setError(err instanceof Error ? err.message : "Could not reach INSIGHT. Check your connection."),
       )
       .finally(() => setLoading(false));
   }
@@ -136,7 +144,7 @@ function InsightLoginGate({ onAuthenticated }: { onAuthenticated: () => void }) 
     return (
       <div className="flex flex-1 flex-col items-center justify-center bg-[#f0f8ff] gap-3">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent" />
-        <p className="text-sm font-semibold text-[#6b7280]">Connecting to INSIGHT...</p>
+        <p className="text-sm font-semibold text-[#6b7280]">Signing you in...</p>
       </div>
     );
   }
@@ -163,10 +171,19 @@ function InsightLoginGate({ onAuthenticated }: { onAuthenticated: () => void }) 
               </svg>
             </div>
             <div>
-              <h2 className="text-base font-semibold text-[#374151]">INSIGHT Newsroom</h2>
-              <p className="mt-0.5 text-xs text-[#6b7280]">Access require authentication</p>
+              <h2 className="text-base font-semibold text-[#374151]">Sign in to INSIGHT</h2>
+              <p className="mt-0.5 text-xs text-[#6b7280]">See how people are reacting to posts.</p>
             </div>
           </div>
+
+          {notice && !error && (
+            <p
+              role="status"
+              className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+            >
+              {notice}
+            </p>
+          )}
 
           {error && (
             <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
@@ -188,7 +205,7 @@ function InsightLoginGate({ onAuthenticated }: { onAuthenticated: () => void }) 
               <span className="w-full border-t border-slate-200" />
             </div>
             <div className="relative flex justify-center text-xs">
-              <span className="bg-white px-2 text-slate-400">or login with credentials</span>
+              <span className="bg-white px-2 text-slate-400">or use your email</span>
             </div>
           </div>
 
@@ -245,6 +262,25 @@ export default function InsightPage() {
   const [hasToken, setHasToken] = useState(() => Boolean(getInsightToken()));
 
   const [denied, setDenied] = useState(false);
+  const [expiry, setExpiry] = useState({ notice: "", autoSignIn: true });
+  const lastExpiry = useRef(0);
+  const handleAuthenticated = useCallback(() => {
+    setExpiry({ notice: "", autoSignIn: true });
+    setHasToken(true);
+  }, []);
+  useEffect(() => {
+    const onExpired = () => {
+      // Automatic sign-in is skipped if the session expired moments ago,
+      // so a server that keeps refusing the token cannot cause a loop.
+      const repeated = Date.now() - lastExpiry.current < 60_000;
+      lastExpiry.current = Date.now();
+      insightQueryClient.clear();
+      setExpiry({ notice: "Please sign in again.", autoSignIn: !repeated });
+      setHasToken(false);
+    };
+    window.addEventListener("insight-session-expired", onExpired);
+    return () => window.removeEventListener("insight-session-expired", onExpired);
+  }, []);
   useEffect(() => {
     const onDenied = () => {
       clearInsightToken();
@@ -265,7 +301,7 @@ export default function InsightPage() {
   if (denied)
     return (
       <div className="p-8 text-sm">
-        INSIGHT access is restricted to verified communications members.
+        INSIGHT is for the communications team. Ask your administrator for access.
       </div>
     );
 
@@ -295,7 +331,7 @@ export default function InsightPage() {
               <div>
                 <h1 className="text-sm font-semibold text-[#374151] leading-none">INSIGHT</h1>
                 <p className="text-xs text-[#6b7280] mt-0.5">
-                  Newsroom · RSS intelligence dashboard
+                  See how people are reacting to posts
                 </p>
               </div>
             </div>
@@ -317,7 +353,11 @@ export default function InsightPage() {
             <NewsWorkspace />
           </main>
         ) : (
-          <InsightLoginGate onAuthenticated={() => setHasToken(true)} />
+          <InsightLoginGate
+            onAuthenticated={handleAuthenticated}
+            notice={expiry.notice}
+            autoSignIn={expiry.autoSignIn}
+          />
         )}
       </div>
     </QueryClientProvider>

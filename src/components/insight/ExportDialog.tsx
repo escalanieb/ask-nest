@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Check, Clipboard, ClipboardCheck } from "lucide-react";
+import { Clipboard, ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -225,68 +225,50 @@ export function ExportDialog({ news, onClose }: ExportDialogProps) {
 
   return (
     <Dialog open={!!news} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl gap-0 p-0 overflow-hidden">
+      <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         {/* Header */}
         <DialogHeader className="px-6 pt-6 pb-4 border-b border-border/60">
           <DialogTitle className="flex items-center gap-2 text-base font-semibold">
             <Clipboard className="size-4 text-primary" />
-            Quick Export
+            Copy report
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Build and copy a formatted report text to your clipboard.
+            Check the text, then copy it.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-0">
+        <div className="flex min-h-0 flex-col gap-0">
           {/* Optional section toggles */}
-          <div className="flex items-center gap-6 px-6 py-3 border-b border-border/40 bg-muted/30">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3 border-b border-border/40 bg-muted/30">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mr-2">
               Include:
             </p>
-            <label className="flex items-center gap-2 cursor-pointer select-none group">
-              <div
-                className={`flex size-4 items-center justify-center rounded border transition-colors ${
-                  includeRecoAction
-                    ? "border-primary bg-primary"
-                    : "border-border/70 bg-background group-hover:border-primary/50"
-                }`}
-                onClick={() => setIncludeRecoAction((v) => !v)}
-              >
-                {includeRecoAction && <Check className="size-3 text-white stroke-[3]" />}
-              </div>
-              <span
-                className="text-sm text-foreground/80"
-                onClick={() => setIncludeRecoAction((v) => !v)}
-              >
-                Recommended Action
-              </span>
+            <label className="flex cursor-pointer select-none items-center gap-2">
+              <input
+                type="checkbox"
+                checked={includeRecoAction}
+                onChange={(event) => setIncludeRecoAction(event.target.checked)}
+                className="size-4 cursor-pointer accent-primary"
+              />
+              <span className="text-sm text-foreground/80">What we suggest</span>
             </label>
-            <label className="flex items-center gap-2 cursor-pointer select-none group">
-              <div
-                className={`flex size-4 items-center justify-center rounded border transition-colors ${
-                  includeAnalysisReport
-                    ? "border-primary bg-primary"
-                    : "border-border/70 bg-background group-hover:border-primary/50"
-                }`}
-                onClick={() => setIncludeAnalysisReport((v) => !v)}
-              >
-                {includeAnalysisReport && <Check className="size-3 text-white stroke-[3]" />}
-              </div>
-              <span
-                className="text-sm text-foreground/80"
-                onClick={() => setIncludeAnalysisReport((v) => !v)}
-              >
-                Analysis Report
-              </span>
+            <label className="flex cursor-pointer select-none items-center gap-2">
+              <input
+                type="checkbox"
+                checked={includeAnalysisReport}
+                onChange={(event) => setIncludeAnalysisReport(event.target.checked)}
+                className="size-4 cursor-pointer accent-primary"
+              />
+              <span className="text-sm text-foreground/80">More detail</span>
             </label>
           </div>
 
           {/* Text preview */}
           <textarea
             readOnly
+            aria-label="Report text"
             value={text}
-            className="w-full resize-none bg-background px-6 py-4 font-mono text-xs leading-relaxed text-foreground/90 focus:outline-none"
-            style={{ minHeight: "360px", maxHeight: "480px" }}
+            className="h-[30rem] min-h-24 w-full shrink resize-none bg-background px-6 py-4 font-mono text-xs leading-relaxed text-foreground/90 focus:outline-none"
             spellCheck={false}
           />
 
@@ -310,7 +292,7 @@ export function ExportDialog({ news, onClose }: ExportDialogProps) {
               ) : (
                 <>
                   <Clipboard className="size-3.5" />
-                  Copy to Clipboard
+                  Copy report
                 </>
               )}
             </Button>

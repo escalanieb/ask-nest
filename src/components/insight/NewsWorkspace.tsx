@@ -52,6 +52,16 @@ import type {
 } from "@/types/insight";
 import { BatchReportDialog } from "@/components/insight/BatchReportDialog";
 import { ExportDialog } from "@/components/insight/ExportDialog";
+import { customScrollbar } from "@/lib/scrollbar";
+import {
+  agreementLabel,
+  resultLabel,
+  riskLabel,
+  statusLabel,
+  toneOf,
+  type AnalysisStatus,
+  type Tone as SentimentTone,
+} from "@/lib/insightPresent";
 import { RawAnalysisData } from "@/components/insight/RawAnalysisData";
 import {
   AnalysisFocusFields,
@@ -108,7 +118,6 @@ import {
 } from "@/components/ui/table";
 
 type EditorMode = "create" | "edit";
-type SentimentTone = "positive" | "neutral" | "negative" | "mixed";
 
 interface LinkEntry {
   id: string;
@@ -126,7 +135,8 @@ interface NewsFormState {
   summary: string;
   reco_action: string;
   main_themes: string;
-  overall_sentiment: SentimentTone;
+  // Empty when the post has no result, so that saving does not invent one.
+  overall_sentiment: SentimentTone | "";
   positive: string;
   negative: string;
   neutral: string;
@@ -178,14 +188,17 @@ const sentimentToneLabels: Record<SentimentTone, string> = {
   mixed: "Mixed",
 };
 
+const analysisTypeLabels: Record<AnalysisType, string> = {
+  quick: "Check once",
+  comprehensive: "Keep checking",
+};
+
 const sentimentToneStyles: Record<SentimentTone, string> = {
   positive: "bg-emerald-500/12 text-emerald-700 ring-emerald-500/20",
   neutral: "bg-slate-500/12 text-slate-700 ring-slate-500/20",
   negative: "bg-rose-500/12 text-rose-700 ring-rose-500/20",
   mixed: "bg-amber-500/12 text-amber-700 ring-amber-500/20",
 };
-
-type AnalysisStatus = "scraping" | "done" | "failed";
 
 function getAnalysisStatus(value?: string | null): AnalysisStatus {
   if (value === "failed") return "failed";
@@ -198,26 +211,26 @@ function StatusBadge({ status }: { status: AnalysisStatus }) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-700 ring-1 ring-rose-500/20">
         <AlertTriangle className="size-3.5" />
-        Failed
+        {statusLabel(status)}
       </span>
     );
   }
 
   if (status === "scraping") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 ring-1 ring-amber-500/20">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 whitespace-nowrap ring-1 ring-amber-500/20">
         <span className="relative flex size-1.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
           <span className="relative inline-flex size-1.5 rounded-full bg-amber-500" />
         </span>
-        Scraping
+        {statusLabel(status)}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-500/20">
       <CheckCircle2 className="size-3.5" />
-      Done
+      {statusLabel(status)}
     </span>
   );
 }
@@ -264,7 +277,7 @@ function toFormState(item?: NewsItem | null): NewsFormState {
     summary: item.summary ?? "",
     reco_action: item.reco_action ?? "",
     main_themes: Array.isArray(item.main_themes) ? item.main_themes.join(", ") : "",
-    overall_sentiment: (item.sentiment?.overall_sentiment as SentimentTone) || "neutral",
+    overall_sentiment: toneOf(item.sentiment?.overall_sentiment) ?? "",
     positive: item.sentiment?.positive ?? "",
     negative: item.sentiment?.negative ?? "",
     neutral: item.sentiment?.neutral ?? "",
@@ -323,7 +336,7 @@ function SnapshotTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
           viewBox={`0 0 ${width} ${height}`}
           className="min-w-[620px]"
           role="img"
-          aria-label="Sentiment percentages over comprehensive analysis rounds"
+          aria-label="Share of positive, negative and neutral reactions by round"
         >
           {[0, 25, 50, 75, 100].map((tick) => (
             <g key={tick}>
@@ -630,7 +643,7 @@ function ReactionTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
           viewBox={`0 0 ${width} ${height}`}
           className="min-w-[620px]"
           role="img"
-          aria-label="Selected reaction counts over comprehensive analysis rounds"
+          aria-label="Selected reaction counts by round"
         >
           {[0, 0.5, 1].map((ratio) => {
             const tick = maximum * ratio;
@@ -725,7 +738,7 @@ function ReactionTrendChart({ snapshots }: { snapshots: NewsSnapshot[] }) {
               viewBox={`0 0 ${deltaWidth} ${deltaHeight}`}
               className="min-w-[620px]"
               role="img"
-              aria-label="New reactions captured during each analysis interval"
+              aria-label="New reactions in each round"
             >
               <line
                 x1={deltaPadding}
@@ -888,7 +901,7 @@ function NextRoundSchedule({
   if (news.status === "failed") {
     return (
       <div className="flex items-center gap-2 text-xs font-medium text-rose-700">
-        <AlertTriangle className="size-3.5" /> Analysis failed · retry to continue
+        <AlertTriangle className="size-3.5" /> Analysis failed · try again to continue
       </div>
     );
   }
@@ -896,7 +909,7 @@ function NextRoundSchedule({
   if (news.monitoring_status === "stopped") {
     return (
       <div className="flex items-center gap-2 text-xs text-amber-700">
-        <Square className="size-3.5 fill-current" /> Monitoring stopped
+        <Square className="size-3.5 fill-current" /> Checking stopped
         {news.monitoring_stopped_at ? ` · ${formatShortDate(news.monitoring_stopped_at)}` : ""}
       </div>
     );
@@ -905,7 +918,7 @@ function NextRoundSchedule({
   if (!latestSnapshot) {
     return (
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Clock3 className="size-3.5" /> First round pending
+        <Clock3 className="size-3.5" /> Waiting for the first check
       </div>
     );
   }
@@ -920,7 +933,7 @@ function NextRoundSchedule({
   if (nextRoundAt > trackingEndsAt) {
     return (
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <CheckCircle2 className="size-3.5" /> Tracking window complete
+        <CheckCircle2 className="size-3.5" /> Checking finished
       </div>
     );
   }
@@ -951,7 +964,7 @@ function NextRoundSchedule({
         </strong>
       </span>
       <span className="font-mono tabular-nums text-primary">
-        {remaining > 0 ? `in ${formatCountdown(remaining)}` : "due now — awaiting workflow"}
+        {remaining > 0 ? `in ${formatCountdown(remaining)}` : "due now"}
       </span>
     </div>
   );
@@ -981,18 +994,6 @@ function parseThemes(value: string) {
     .split(",")
     .map((theme) => theme.trim())
     .filter(Boolean);
-}
-
-function getSentimentTone(value?: string | null): SentimentTone {
-  if (value === "positive" || value === "negative" || value === "neutral" || value === "mixed") {
-    return value as SentimentTone;
-  }
-  return "neutral";
-}
-
-function formatRiskValue(value?: string | number | null) {
-  if (value === null || value === undefined) return "Unknown";
-  return String(value);
 }
 
 function extractRiskScore(riskLevel?: string | number | null) {
@@ -1153,6 +1154,12 @@ export default function NewsWorkspace() {
     retry: false,
   });
 
+  const meQuery = useQuery({
+    queryKey: ["insight-me"],
+    queryFn: () => insightFetch<{ id: number }>("/auth/me"),
+    staleTime: Infinity,
+  });
+
   const snapshotsQuery = useQuery({
     queryKey: ["insight-news-snapshots", sentimentTarget?.id],
     queryFn: () => insightFetch<{ data: NewsSnapshot[] }>(`/news/${sentimentTarget?.id}/snapshots`),
@@ -1175,14 +1182,14 @@ export default function NewsWorkspace() {
     mutationFn: async (payload: CreateNewsPayload) =>
       insightFetch<{ data: NewsItem }>("/news", "POST", payload as Record<string, unknown>),
     onSuccess: async () => {
-      toast.success("News item created successfully");
+      toast.success("Post added. It is being analysed.");
       setEditorOpen(false);
       setEditingItem(null);
       setForm(emptyFormState);
       await queryClient.invalidateQueries({ queryKey: ["insight-news"] });
     },
     onError: (error: InsightApiError) => {
-      toast.error(error.message || "Failed to create news item");
+      toast.error(error.message || "Could not add the post. Try again.");
     },
   });
 
@@ -1190,14 +1197,14 @@ export default function NewsWorkspace() {
     mutationFn: async ({ id, payload }: { id: number; payload: Record<string, unknown> }) =>
       insightFetch<{ data: NewsItem }>(`/news/${id}`, "PUT", payload),
     onSuccess: async () => {
-      toast.success("News item updated successfully");
+      toast.success("Changes saved");
       setEditorOpen(false);
       setEditingItem(null);
       setForm(emptyFormState);
       await queryClient.invalidateQueries({ queryKey: ["insight-news"] });
     },
     onError: (error: InsightApiError) => {
-      toast.error(error.message || "Failed to update news item");
+      toast.error(error.message || "Could not save your changes. Try again.");
     },
   });
 
@@ -1207,12 +1214,12 @@ export default function NewsWorkspace() {
       setDeleteTarget(null);
     },
     onSuccess: async () => {
-      toast.success("News item deleted successfully");
+      toast.success("Post deleted");
       // Refetch to sync server-side pagination totals
       await queryClient.invalidateQueries({ queryKey: ["insight-news"] });
     },
     onError: (error: InsightApiError) => {
-      toast.error(error.message || "Failed to delete news item");
+      toast.error(error.message || "Could not delete the post. Try again.");
     },
   });
 
@@ -1228,41 +1235,41 @@ export default function NewsWorkspace() {
       if (failed.length > 0) {
         toast.warning(`${deletedCount} deleted; ${failed.length} could not be deleted.`);
       } else {
-        toast.success(`${deletedCount} ${deletedCount === 1 ? "story" : "stories"} deleted.`);
+        toast.success(`${deletedCount} ${deletedCount === 1 ? "post" : "posts"} deleted.`);
       }
       await queryClient.invalidateQueries({ queryKey: ["insight-news"] });
     },
     onError: (error: InsightApiError) => {
-      toast.error(error.message || "Failed to delete selected stories");
+      toast.error(error.message || "Could not delete the selected posts. Try again.");
     },
   });
 
   const stopMonitoringMutation = useMutation({
     mutationFn: async (id: number) =>
       insightFetch<{ data: NewsItem; message: string }>(`/news/${id}/stop-monitoring`, "POST"),
-    onSuccess: async ({ data, message }) => {
-      toast.success(message || "Monitoring stopped successfully");
+    onSuccess: async ({ data }) => {
+      toast.success("Checking stopped");
       setStopTarget(null);
       setSentimentTarget(data);
       await queryClient.invalidateQueries({ queryKey: ["insight-news"] });
       await queryClient.invalidateQueries({ queryKey: ["insight-news-snapshots", data.id] });
     },
     onError: (error: InsightApiError) => {
-      toast.error(error.message || "Failed to stop monitoring");
+      toast.error(error.message || "Could not stop checking. Try again.");
     },
   });
 
   const retryMutation = useMutation({
     mutationFn: async (id: number) =>
       insightFetch<{ data: NewsItem; message: string }>(`/news/${id}/retry`, "POST"),
-    onSuccess: async ({ data, message }) => {
-      toast.success(message || "Analysis queued again successfully");
+    onSuccess: async ({ data }) => {
+      toast.success("Analysing again");
       setSentimentTarget((current) => (current?.id === data.id ? data : current));
       await queryClient.invalidateQueries({ queryKey: ["insight-news"] });
       await queryClient.invalidateQueries({ queryKey: ["insight-news-snapshots", data.id] });
     },
     onError: (error: InsightApiError) => {
-      toast.error(error.message || "Failed to retry analysis");
+      toast.error(error.message || "Could not try again. Please retry in a moment.");
     },
   });
 
@@ -1272,12 +1279,12 @@ export default function NewsWorkspace() {
         `/analysis-batches/${batchId}/retry-failed`,
         "POST",
       ),
-    onSuccess: async ({ message }) => {
-      toast.success(message || "Failed analyses queued again successfully");
+    onSuccess: async () => {
+      toast.success("Analysing the failed links again");
       await queryClient.invalidateQueries({ queryKey: ["insight-news"] });
     },
     onError: (error: InsightApiError) => {
-      toast.error(error.message || "Failed to retry the batch");
+      toast.error(error.message || "Could not try the failed links again.");
     },
   });
 
@@ -1285,10 +1292,10 @@ export default function NewsWorkspace() {
     mutationFn: async (batchId: number) =>
       insightFetch(`/analysis-batches/${batchId}/report`, "POST"),
     onSuccess: async () => {
-      toast.success("Batch summary report generated");
+      toast.success("Report created");
       await queryClient.invalidateQueries({ queryKey: ["insight-news"] });
     },
-    onError: (error: InsightApiError) => toast.error(error.message || "Failed to generate report"),
+    onError: (error: InsightApiError) => toast.error(error.message || "Could not create the report. Try again."),
   });
 
   const openBatchReportPdf = useCallback(async (batch: AnalysisBatch, download = false) => {
@@ -1310,7 +1317,7 @@ export default function NewsWorkspace() {
       }
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to open batch report");
+      toast.error(error instanceof Error ? error.message : "Could not open the report. Try again.");
     }
   }, []);
 
@@ -1367,11 +1374,18 @@ export default function NewsWorkspace() {
       return (
         toneFilter === "all" ||
         stories.some(
-          (story) => getSentimentTone(story.sentiment?.overall_sentiment) === toneFilter,
+          (story) => toneOf(story.sentiment?.overall_sentiment) === toneFilter,
         )
       );
     });
   }, [items, toneFilter]);
+
+  const hasFilters =
+    Boolean(deferredSearch) ||
+    toneFilter !== "all" ||
+    analysisFilter !== "all" ||
+    originFilter !== "all" ||
+    sourceFilter !== "all";
 
   const openCreateDialog = useCallback(() => {
     setEditorMode("create");
@@ -1424,7 +1438,7 @@ export default function NewsWorkspace() {
         URL.revokeObjectURL(objectUrl);
         toast.success(`${format.toUpperCase()} export downloaded`);
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Failed to export analysis";
+        const message = error instanceof Error ? error.message : "Could not export the results. Try again.";
         toast.error(message);
       } finally {
         setExportingFormat(null);
@@ -1455,14 +1469,14 @@ export default function NewsWorkspace() {
           timeZone: "Asia/Manila",
         }).format(new Date());
         anchor.href = objectUrl;
-        anchor.download = `insight-selected-${ids.length}-stories-${exportDate}.${format}`;
+        anchor.download = `insight-selected-${ids.length}-posts-${exportDate}.${format}`;
         document.body.appendChild(anchor);
         anchor.click();
         anchor.remove();
         URL.revokeObjectURL(objectUrl);
-        toast.success(`${ids.length} selected ${ids.length === 1 ? "story" : "stories"} exported`);
+        toast.success(`${ids.length} selected ${ids.length === 1 ? "post" : "posts"} exported`);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Failed to export selected stories");
+        toast.error(error instanceof Error ? error.message : "Could not export the selected posts. Try again.");
       } finally {
         setBulkExportingFormat(null);
       }
@@ -1502,7 +1516,7 @@ export default function NewsWorkspace() {
             <input
               type="checkbox"
               checked={checked}
-              aria-label="Select all stories on this page"
+              aria-label="Select all posts on this page"
               onChange={(event) => {
                 setSelectedNewsIds((current) => {
                   const next = new Set(current);
@@ -1526,7 +1540,7 @@ export default function NewsWorkspace() {
             <input
               type="checkbox"
               checked={checked}
-              aria-label={`Select ${row.original.title || "story"}`}
+              aria-label={`Select ${row.original.title || "post"}`}
               onChange={(event) => {
                 setSelectedNewsIds((current) => {
                   const next = new Set(current);
@@ -1567,7 +1581,7 @@ export default function NewsWorkspace() {
         minSize: 240,
         cell: (info) => {
           const batch = info.row.original.batch;
-          const tone = getSentimentTone(info.row.original.sentiment?.overall_sentiment);
+          const tone = toneOf(info.row.original.sentiment?.overall_sentiment) ?? "neutral";
           if (batch) {
             const total = Math.max(batch.total_count, 1);
             return (
@@ -1576,12 +1590,12 @@ export default function NewsWorkspace() {
                   <p className="font-semibold leading-6 text-foreground">{batch.name}</p>
                   <p className="text-xs text-muted-foreground">
                     {batch.total_count} {batch.total_count === 1 ? "link" : "links"} ·{" "}
-                    <span className="capitalize">{batch.analysis_type}</span> analysis
+                    {analysisTypeLabels[batch.analysis_type]}
                   </p>
                 </div>
                 <div
                   className="flex h-1.5 overflow-hidden rounded-full bg-muted"
-                  aria-label={`${batch.done_count} done, ${batch.scraping_count} processing, ${batch.failed_count} failed`}
+                  aria-label={`${batch.done_count} done, ${batch.scraping_count} being analysed, ${batch.failed_count} failed`}
                 >
                   <span
                     className="bg-emerald-500"
@@ -1605,13 +1619,14 @@ export default function NewsWorkspace() {
                 {info.getValue()}
               </p>
               <div className="flex flex-wrap gap-2">
-                {info.row.original.sentiment && (
-                  <Badge className={`w-fit rounded-full text-xs ${sentimentToneStyles[tone]}`}>
-                    {sentimentToneLabels[tone]}
-                  </Badge>
-                )}
-                <Badge variant="outline" className="w-fit rounded-full text-xs capitalize">
-                  {info.row.original.analysis_type ?? "quick"}
+                <Badge className={`w-fit rounded-full text-xs ${sentimentToneStyles[tone]}`}>
+                  {resultLabel(
+                    info.row.original.sentiment?.overall_sentiment,
+                    getAnalysisStatus(info.row.original.status),
+                  )}
+                </Badge>
+                <Badge variant="outline" className="w-fit rounded-full text-xs">
+                  {analysisTypeLabels[info.row.original.analysis_type ?? "quick"]}
                 </Badge>
               </div>
             </div>
@@ -1620,9 +1635,9 @@ export default function NewsWorkspace() {
       }),
       columnHelper.accessor("status", {
         header: "Status",
-        size: 120,
-        minSize: 100,
-        maxSize: 140,
+        size: 170,
+        minSize: 150,
+        maxSize: 180,
         cell: (info) => {
           const batch = info.row.original.batch;
           return (
@@ -1642,7 +1657,7 @@ export default function NewsWorkspace() {
                       disabled={retryBatchMutation.isPending}
                       onClick={() => retryBatchMutation.mutate(batch.id)}
                     >
-                      <RotateCcw className="size-3" /> Retry failed
+                      <RotateCcw className="size-3" /> Try failed again
                     </Button>
                   ) : null}
                 </div>
@@ -1659,7 +1674,7 @@ export default function NewsWorkspace() {
                   ) : (
                     <RotateCcw className="size-3" />
                   )}
-                  Retry
+                  Try again
                 </Button>
               ) : null}
             </div>
@@ -1668,7 +1683,7 @@ export default function NewsWorkspace() {
       }),
       columnHelper.display({
         id: "next_round",
-        header: "Next round",
+        header: "Next check",
         size: 210,
         minSize: 195,
         maxSize: 230,
@@ -1676,8 +1691,8 @@ export default function NewsWorkspace() {
           row.original.batch ? (
             <span className="text-xs text-muted-foreground">
               {row.original.batch.analysis_type === "comprehensive"
-                ? `Monitoring ${row.original.batch.total_count} links`
-                : "Not applicable"}
+                ? `Checking ${row.original.batch.total_count} links`
+                : "—"}
             </span>
           ) : row.original.analysis_type === "comprehensive" ? (
             <NextRoundSchedule
@@ -1686,7 +1701,7 @@ export default function NewsWorkspace() {
               compact
             />
           ) : (
-            <span className="text-xs text-muted-foreground/60">Not applicable</span>
+            <span className="text-xs text-muted-foreground/60">—</span>
           ),
       }),
       columnHelper.accessor("source", {
@@ -1739,7 +1754,7 @@ export default function NewsWorkspace() {
                       {generateBatchReportMutation.isPending && generateBatchReportMutation.variables === batch.id
                         ? <Loader2 className="size-4 animate-spin" />
                         : <Sparkles className="size-4" />}
-                      Generate report
+                      Create report
                     </Button>
                   )
                 )}
@@ -1769,7 +1784,7 @@ export default function NewsWorkspace() {
           }
 
           return (
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <a
                 href={row.original.link}
                 target="_blank"
@@ -1777,7 +1792,7 @@ export default function NewsWorkspace() {
                 className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-background px-3 py-1.5 text-xs font-medium text-foreground transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
               >
                 <ExternalLink className="size-3.5" />
-                Visit
+                Open post
               </a>
               <Button
                 size="sm"
@@ -1786,16 +1801,16 @@ export default function NewsWorkspace() {
                 onClick={() => openDetailsDialog(row.original)}
               >
                 <ArrowUpRight className="size-4" />
-                Details
+                Read results
               </Button>
               <Button
                 size="sm"
                 variant="ghost"
                 className="rounded-full text-muted-foreground hover:text-foreground"
-                title="Quick Export"
                 onClick={() => openExportDialog(row.original)}
               >
                 <Clipboard className="size-4" />
+                Copy report
               </Button>
             </div>
           );
@@ -1830,16 +1845,16 @@ export default function NewsWorkspace() {
   const metrics = useMemo(() => {
     const total = allStories.length;
     const positive = allStories.filter(
-      (item) => getSentimentTone(item.sentiment?.overall_sentiment) === "positive",
+      (item) => toneOf(item.sentiment?.overall_sentiment) === "positive",
     ).length;
     const neutral = allStories.filter(
-      (item) => getSentimentTone(item.sentiment?.overall_sentiment) === "neutral",
+      (item) => toneOf(item.sentiment?.overall_sentiment) === "neutral",
     ).length;
     const negative = allStories.filter(
-      (item) => getSentimentTone(item.sentiment?.overall_sentiment) === "negative",
+      (item) => toneOf(item.sentiment?.overall_sentiment) === "negative",
     ).length;
     const mixed = allStories.filter(
-      (item) => getSentimentTone(item.sentiment?.overall_sentiment) === "mixed",
+      (item) => toneOf(item.sentiment?.overall_sentiment) === "mixed",
     ).length;
     return { total, positive, neutral, negative, mixed };
   }, [allStories]);
@@ -1875,12 +1890,12 @@ export default function NewsWorkspace() {
       }>;
 
       if (validEntries.length === 0) {
-        toast.error("Please provide at least one valid URL.");
+        toast.error("Paste at least one complete link.");
         return;
       }
 
       if (validEntries.length > 1 && !form.batch_name.trim()) {
-        toast.error("Please enter a title for this batch analysis.");
+        toast.error("Please name this group of links.");
         return;
       }
 
@@ -1930,7 +1945,6 @@ export default function NewsWorkspace() {
       summary: form.summary.trim(),
       reco_action: form.reco_action.trim(),
       main_themes: parseThemes(form.main_themes),
-      comment_count: calculateCommentCount(Number(form.total_comments) || 0),
       sentiment: {
         overall_sentiment: form.overall_sentiment,
         positive: form.positive.trim(),
@@ -1958,30 +1972,30 @@ export default function NewsWorkspace() {
       {/* ── Metrics ── */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <NewsMetric
-          label="Stories"
+          label="Posts"
           value={String(metrics.total)}
-          hint="Total items currently in the feed"
+          hint="On this page"
           icon={<BarChart2 className="size-4" />}
           glowColor="hsl(199 89% 48%)"
         />
         <NewsMetric
           label="Positive"
           value={String(metrics.positive)}
-          hint="Stories marked as positive"
+          hint="On this page"
           icon={<TrendingUp className="size-4" />}
           glowColor="hsl(152 69% 42%)"
         />
         <NewsMetric
           label="Mixed"
           value={String(metrics.mixed)}
-          hint="Stories marked as mixed"
+          hint="On this page"
           icon={<Sparkles className="size-4" />}
           glowColor="hsl(42 95% 50%)"
         />
         <NewsMetric
           label="Negative"
           value={String(metrics.negative)}
-          hint="Stories marked as negative"
+          hint="On this page"
           icon={<TrendingDown className="size-4" />}
           glowColor="hsl(0 72% 51%)"
         />
@@ -1996,7 +2010,8 @@ export default function NewsWorkspace() {
             <Input
               value={search}
               onChange={handleSearchChange}
-              placeholder="Search titles and summaries"
+              aria-label="Search posts"
+              placeholder="Search posts"
               className="h-12 rounded-[1.25rem] pl-11 text-base"
             />
           </div>
@@ -2014,7 +2029,7 @@ export default function NewsWorkspace() {
               }}
               className="rounded-full px-4"
             >
-              {tone === "all" ? "All stories" : sentimentToneLabels[tone]}
+              {tone === "all" ? "All posts" : sentimentToneLabels[tone]}
             </Button>
           ))}
         </div>
@@ -2022,7 +2037,7 @@ export default function NewsWorkspace() {
 
       {/* ── Analysis type filter ── */}
       <section className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium text-muted-foreground shrink-0">Analysis</span>
+        <span className="text-sm font-medium text-muted-foreground shrink-0">Type</span>
         {(["all", "quick", "comprehensive"] as const).map((analysisType) => (
           <Button
             key={analysisType}
@@ -2033,9 +2048,9 @@ export default function NewsWorkspace() {
                 current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
               );
             }}
-            className="rounded-full px-4 capitalize"
+            className="rounded-full px-4"
           >
-            {analysisType === "all" ? "All analyses" : analysisType}
+            {analysisType === "all" ? "All" : analysisTypeLabels[analysisType]}
           </Button>
         ))}
       </section>
@@ -2046,9 +2061,9 @@ export default function NewsWorkspace() {
           <span className="text-sm font-medium text-muted-foreground shrink-0">Added via</span>
           {(
             [
-              { value: "all", label: "All methods" },
-              { value: "manual", label: "Manual submission" },
-              { value: "rss", label: "RSS automation" },
+              { value: "all", label: "All" },
+              { value: "manual", label: "Added by a person" },
+              { value: "rss", label: "Added automatically" },
             ] as const
           ).map((origin) => (
             <Button
@@ -2061,21 +2076,18 @@ export default function NewsWorkspace() {
             </Button>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">
-          Manual submission excludes every story created by an RSS automation.
-        </p>
       </section>
 
       {/* ── RSS feed filters ── */}
       {originFilter === "rss" && rssSourceOptions.length > 0 && (
         <section className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-muted-foreground shrink-0">RSS feed</span>
+          <span className="text-sm font-medium text-muted-foreground shrink-0">Feed</span>
           <Button
             variant={sourceFilter === "all" ? "default" : "outline"}
             onClick={() => setFeedFilters("rss", "all")}
             className="rounded-full px-4"
           >
-            All RSS feeds
+            All feeds
           </Button>
           {rssSourceOptions.map((src) => (
             <Button
@@ -2118,9 +2130,9 @@ export default function NewsWorkspace() {
       <section className="space-y-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight">News feed</h2>
+            <h2 className="text-2xl font-semibold tracking-tight">Posts</h2>
             <p className="text-sm text-muted-foreground">
-              Title and link first, then a details dialog for the rest.
+              Open a post to read how people reacted.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -2146,7 +2158,7 @@ export default function NewsWorkspace() {
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => void downloadBulkExport("csv")}>
                       <FileText className="text-sky-600" />
-                      Story results (.csv)
+                      Post results (.csv)
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -2154,7 +2166,7 @@ export default function NewsWorkspace() {
                   variant="destructive"
                   disabled={bulkDeleteMutation.isPending}
                   onClick={() => {
-                    if (window.confirm(`Delete ${selectedNewsIds.size} selected ${selectedNewsIds.size === 1 ? "story" : "stories"}?`)) {
+                    if (window.confirm(`Delete ${selectedNewsIds.size} selected ${selectedNewsIds.size === 1 ? "post" : "posts"}?`)) {
                       bulkDeleteMutation.mutate(Array.from(selectedNewsIds));
                     }
                   }}
@@ -2170,7 +2182,7 @@ export default function NewsWorkspace() {
             )}
             <Button onClick={openCreateDialog}>
               <Plus className="size-4" />
-              Add new story
+              Analyse a post
             </Button>
           </div>
         </div>
@@ -2205,14 +2217,13 @@ export default function NewsWorkspace() {
                 <EmptyMedia variant="icon" className="bg-destructive/10 text-destructive">
                   <AlertTriangle />
                 </EmptyMedia>
-                <EmptyTitle>Could not load the feed</EmptyTitle>
+                <EmptyTitle>Could not load the posts</EmptyTitle>
                 <EmptyDescription>
-                  {(newsQuery.error as InsightApiError | undefined)?.message ??
-                    "Check the API URL and authentication token, then try again."}
+                  Check your connection, then try again.
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button onClick={() => newsQuery.refetch()}>Retry request</Button>
+                <Button onClick={() => newsQuery.refetch()}>Try again</Button>
               </EmptyContent>
             </Empty>
           ) : table.getRowModel().rows.length === 0 ? (
@@ -2221,22 +2232,23 @@ export default function NewsWorkspace() {
                 <EmptyMedia variant="icon">
                   <Sparkles />
                 </EmptyMedia>
-                <EmptyTitle>No news items yet</EmptyTitle>
+                <EmptyTitle>{hasFilters ? "No posts match" : "No posts yet"}</EmptyTitle>
                 <EmptyDescription>
-                  Use the create dialog to add the first story, or wait for n8n to push a fresh RSS
-                  item into the API.
+                  {hasFilters
+                    ? "Try different search words or filters."
+                    : "Paste a post link, wait for the result, then copy the report."}
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
                 <Button onClick={openCreateDialog}>
                   <Plus className="size-4" />
-                  Add first story
+                  Analyse a post
                 </Button>
               </EmptyContent>
             </Empty>
           ) : (
             <div className="flex flex-col">
-              <Table style={{ tableLayout: "fixed", width: "100%" }}>
+              <Table style={{ tableLayout: "fixed", width: "100%", minWidth: 1200 }}>
                 <TableHeader>
                   {table.getHeaderGroups().map((headerGroup) => (
                     <TableRow
@@ -2315,7 +2327,7 @@ export default function NewsWorkspace() {
                                           onClick={() => retryMutation.mutate(story.id)}
                                         >
                                           <RotateCcw className="size-3.5" />
-                                          Retry
+                                          Try again
                                         </Button>
                                       ) : null}
                                       <a
@@ -2325,7 +2337,7 @@ export default function NewsWorkspace() {
                                         className="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-3 py-1.5 text-xs font-medium hover:text-primary"
                                       >
                                         <ExternalLink className="size-3.5" />
-                                        Visit
+                                        Open post
                                       </a>
                                       <Button
                                         size="sm"
@@ -2334,13 +2346,14 @@ export default function NewsWorkspace() {
                                         onClick={() => openDetailsDialog(story)}
                                       >
                                         <ArrowUpRight className="size-4" />
-                                        Details
+                                        Read results
                                       </Button>
                                       <Button
                                         size="icon"
                                         variant="ghost"
                                         className="rounded-full"
-                                        title="Quick Export"
+                                        title="Copy report"
+                                        aria-label="Copy report"
                                         onClick={() => openExportDialog(story)}
                                       >
                                         <Clipboard className="size-4" />
@@ -2414,10 +2427,12 @@ export default function NewsWorkspace() {
         <DialogContent className="sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>
-              {editorMode === "create" ? "Add news item" : "Edit news item"}
+              {editorMode === "create" ? "Analyse a post" : "Fix details"}
             </DialogTitle>
             <DialogDescription>
-              Capture the title and link first, then attach the sentiment object and guidance text.
+              {editorMode === "create"
+                ? "Paste a post link and we will read the comments for you."
+                : "Correct what was recorded about this post."}
             </DialogDescription>
           </DialogHeader>
 
@@ -2425,19 +2440,19 @@ export default function NewsWorkspace() {
             {editorMode === "create" ? (
               <div className="space-y-4">
                 <div className="space-y-3">
-                  <Label>Analysis mode</Label>
+                  <Label>How often?</Label>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {(
                       [
                         {
                           value: "quick",
-                          title: "Quick analysis",
-                          description: "Run once and return the latest sentiment report.",
+                          title: "Check once",
+                          description: "Read the comments now and give one result.",
                         },
                         {
                           value: "comprehensive",
-                          title: "Comprehensive analysis",
-                          description: "Track changes across repeated analysis rounds.",
+                          title: "Keep checking",
+                          description: "Check again and again to see how reactions change.",
                         },
                       ] as const
                     ).map((mode) => (
@@ -2463,7 +2478,7 @@ export default function NewsWorkspace() {
                   {form.analysis_type === "comprehensive" && (
                     <div className="grid gap-5 md:grid-cols-[16rem_1fr]">
                       <div className="space-y-2">
-                        <Label htmlFor="track-days">Tracking duration (days)</Label>
+                        <Label htmlFor="track-days">For how many days?</Label>
                         <Input
                           id="track-days"
                           type="number"
@@ -2478,7 +2493,7 @@ export default function NewsWorkspace() {
                         <p className="text-xs text-muted-foreground">Maximum of 14 days.</p>
                       </div>
                       <div className="space-y-2">
-                        <Label>Round interval</Label>
+                        <Label>How often to check</Label>
                         <div className="flex flex-wrap gap-2">
                           {comprehensiveIntervalOptions.map((option) => (
                             <Button
@@ -2504,7 +2519,7 @@ export default function NewsWorkspace() {
                           ))}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          A new round starts every{" "}
+                          Checks again every{" "}
                           {formatIntervalLabel(Number(form.interval_minutes))}.
                         </p>
                       </div>
@@ -2522,15 +2537,14 @@ export default function NewsWorkspace() {
                   }
                 />
                 <div className="space-y-3">
-                  <Label>Add links (Optional comment limit)</Label>
+                  <Label>Post links</Label>
                   <p className="text-sm text-muted-foreground">
-                    Enter each Facebook link. Optionally, specify a total comment count limit;
-                    otherwise, the count and reactions will be derived automatically from the
-                    scrape.
+                    Paste each Facebook post link. You can set the number of comments to read, or
+                    leave it blank for automatic.
                   </p>
                   {form.linkEntries.length > 1 ? (
                     <div className="space-y-2 rounded-2xl border border-primary/20 bg-primary/5 p-4">
-                      <Label htmlFor="batch-name">Batch title</Label>
+                      <Label htmlFor="batch-name">Name for this group</Label>
                       <Input
                         id="batch-name"
                         value={form.batch_name}
@@ -2545,7 +2559,7 @@ export default function NewsWorkspace() {
                         required={form.linkEntries.filter((entry) => entry.url.trim()).length > 1}
                       />
                       <p className="text-xs text-muted-foreground">
-                        This title will identify the grouped analysis in the news feed.
+                        This name is shown for the group in the list.
                       </p>
                     </div>
                   ) : null}
@@ -2559,7 +2573,8 @@ export default function NewsWorkspace() {
                           <div className="flex-1">
                             <Input
                               type="url"
-                              placeholder="Enter link or hostname"
+                              aria-label="Post link"
+                              placeholder="Paste a Facebook post link"
                               value={entry.url}
                               onChange={(e) =>
                                 setForm((current) => ({
@@ -2576,7 +2591,8 @@ export default function NewsWorkspace() {
                             <Input
                               type="number"
                               min="0"
-                              placeholder="Limit (optional)"
+                              aria-label="Number of comments to read (leave blank for automatic)"
+                              placeholder="Comments"
                               value={entry.totalComments}
                               onChange={(e) =>
                                 setForm((current) => ({
@@ -2595,7 +2611,7 @@ export default function NewsWorkspace() {
                             {entry.totalComments && Number(entry.totalComments) > 0 ? (
                               <div>
                                 <p className="text-[10px] text-muted-foreground leading-none">
-                                  Sample
+                                  Will read
                                 </p>
                                 <p className="text-base font-bold text-primary">
                                   {calculateCommentCount(Number(entry.totalComments))}
@@ -2619,6 +2635,7 @@ export default function NewsWorkspace() {
                               }))
                             }
                             disabled={form.linkEntries.length === 1}
+                            aria-label="Remove link"
                           >
                             <Trash className="size-4" />
                           </Button>
@@ -2664,7 +2681,6 @@ export default function NewsWorkspace() {
                   <Label htmlFor="title">Title</Label>
                   <Textarea
                     id="title"
-                    placeholder="Breaking News: Market Reaction"
                     value={form.title}
                     onChange={(event) =>
                       setForm((current) => ({ ...current, title: event.target.value }))
@@ -2703,39 +2719,39 @@ export default function NewsWorkspace() {
                   />
                 </div>
                 <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="summary">Summary</Label>
+                  <Label htmlFor="summary">What people are saying</Label>
                   <Textarea
                     id="summary"
                     value={form.summary}
                     onChange={(event) =>
                       setForm((current) => ({ ...current, summary: event.target.value }))
                     }
-                    placeholder="Short editorial summary of the story."
+                    placeholder="A short summary of the comments."
                     rows={5}
                     required={editorMode === "edit"}
                   />
                 </div>
                 <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="themes">Main themes</Label>
+                  <Label htmlFor="themes">Main topics</Label>
                   <Input
                     id="themes"
                     value={form.main_themes}
                     onChange={(event) =>
                       setForm((current) => ({ ...current, main_themes: event.target.value }))
                     }
-                    placeholder="technology, startup, regulation"
+                    placeholder="Separate topics with commas"
                     required={editorMode === "edit"}
                   />
                 </div>
                 <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="reco_action">Recommended action</Label>
+                  <Label htmlFor="reco_action">What we suggest</Label>
                   <Textarea
                     id="reco_action"
                     value={form.reco_action}
                     onChange={(event) =>
                       setForm((current) => ({ ...current, reco_action: event.target.value }))
                     }
-                    placeholder="Monitor this trend and escalate if risk increases."
+                    placeholder="What the team should do next."
                     rows={3}
                     required={editorMode === "edit"}
                   />
@@ -2747,18 +2763,18 @@ export default function NewsWorkspace() {
               <div className="space-y-4 rounded-3xl border border-border/70 bg-muted/30 p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm font-medium">Sentiment payload</p>
+                    <p className="text-sm font-medium">Correct the numbers</p>
                     <p className="text-sm text-muted-foreground">
-                      These fields map directly to the JSON sentiment object.
+                      Change these only if the result is wrong.
                     </p>
                   </div>
-                  <Badge variant="outline" className="rounded-full capitalize">
-                    {form.overall_sentiment}
+                  <Badge variant="outline" className="rounded-full">
+                    {resultLabel(form.overall_sentiment, "done")}
                   </Badge>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="overall_sentiment">Overall sentiment</Label>
+                    <Label htmlFor="overall_sentiment">Overall result</Label>
                     <select
                       id="overall_sentiment"
                       value={form.overall_sentiment}
@@ -2770,6 +2786,9 @@ export default function NewsWorkspace() {
                       }
                       className="h-12 w-full rounded-3xl border border-transparent bg-input/50 px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
                     >
+                      {toneOf(editingItem?.sentiment?.overall_sentiment) ? null : (
+                        <option value="">No result yet</option>
+                      )}
                       <option value="positive">Positive</option>
                       <option value="neutral">Neutral</option>
                       <option value="negative">Negative</option>
@@ -2863,7 +2882,7 @@ export default function NewsWorkspace() {
                 ) : (
                   <PenLine className="size-4" />
                 )}
-                {editorMode === "create" ? "Create story" : "Save changes"}
+                {editorMode === "create" ? "Analyse" : "Save changes"}
               </Button>
             </div>
           </form>
@@ -2886,19 +2905,19 @@ export default function NewsWorkspace() {
         open={Boolean(sentimentTarget)}
         onOpenChange={(open) => !open && setSentimentTarget(null)}
       >
-        <DialogContent className="sm:max-w-5xl p-6">
+        <DialogContent className="h-[min(60rem,calc(100dvh-2rem))] grid-rows-[auto_minmax(0,1fr)_auto] gap-4 overflow-hidden p-4 sm:max-w-6xl sm:p-6">
           {sentimentTarget && (
-            <div className="flex flex-col gap-6">
-              <DialogHeader className="shrink-0 pr-8">
-                <DialogTitle className="wrap-break-word leading-snug">
+            <>
+              <DialogHeader className="max-h-32 overflow-y-auto pr-10">
+                <DialogTitle className="wrap-anywhere leading-snug">
                   {sentimentTarget.title}
                 </DialogTitle>
                 <DialogDescription>
-                  Full story details, sentiment, and editorial action.
+                  How people reacted to this post.
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="space-y-5">
+              <div className={`min-h-0 space-y-5 overflow-y-auto overscroll-contain pr-1 ${customScrollbar}`}>
                 {sentimentTarget.status === "failed" ? (
                   <div className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex gap-3">
@@ -2906,8 +2925,7 @@ export default function NewsWorkspace() {
                       <div>
                         <p className="font-medium">Analysis failed</p>
                         <p className="mt-1 text-sm text-rose-700">
-                          Retry with the saved link, comment count, and analysis settings. You do
-                          not need to recreate this story.
+                          We could not read this post. Try again; you do not need to add it again.
                         </p>
                       </div>
                     </div>
@@ -2923,7 +2941,7 @@ export default function NewsWorkspace() {
                       ) : (
                         <RotateCcw className="size-4" />
                       )}
-                      Retry analysis
+                      Try again
                     </Button>
                   </div>
                 ) : null}
@@ -2932,29 +2950,28 @@ export default function NewsWorkspace() {
                   <Badge
                     className={
                       sentimentToneStyles[
-                        getSentimentTone(sentimentTarget.sentiment?.overall_sentiment)
+                        toneOf(sentimentTarget.sentiment?.overall_sentiment) ?? "neutral"
                       ]
                     }
                   >
-                    {
-                      sentimentToneLabels[
-                        getSentimentTone(sentimentTarget.sentiment?.overall_sentiment)
-                      ]
-                    }
+                    {resultLabel(
+                      sentimentTarget.sentiment?.overall_sentiment,
+                      getAnalysisStatus(sentimentTarget.status),
+                    )}
                   </Badge>
                   <Badge variant="outline" className="rounded-full">
-                    Risk {formatRiskValue(sentimentTarget.sentiment?.risk_level)}
+                    {riskLabel(sentimentTarget.sentiment?.risk_level)}
                   </Badge>
                   <Badge variant="secondary" className="rounded-full">
                     {String(sentimentTarget.sentiment?.total_comments ?? 0)} comments
                   </Badge>
-                  <Badge variant="outline" className="rounded-full capitalize">
-                    {sentimentTarget.analysis_type ?? "quick"} analysis
+                  <Badge variant="outline" className="rounded-full">
+                    {analysisTypeLabels[sentimentTarget.analysis_type ?? "quick"]}
                   </Badge>
                   {sentimentTarget.analysis_type === "comprehensive" &&
                   sentimentTarget.monitoring_status === "stopped" ? (
                     <Badge variant="secondary" className="rounded-full">
-                      Monitoring stopped
+                      Checking stopped
                     </Badge>
                   ) : null}
                   <a
@@ -2964,7 +2981,7 @@ export default function NewsWorkspace() {
                     className="inline-flex items-center gap-2 rounded-full border border-border/70 px-3 py-1 text-xs font-medium text-primary transition hover:bg-muted"
                   >
                     <ExternalLink className="size-3.5" />
-                    Open source link
+                    Open post
                   </a>
                 </div>
 
@@ -3007,10 +3024,10 @@ export default function NewsWorkspace() {
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <h3 className="flex items-center gap-2 font-semibold">
-                          <Activity className="size-4 text-primary" /> Sentiment trend
+                          <Activity className="size-4 text-primary" /> How reactions changed
                         </h3>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Changes across {sentimentTarget.track_days ?? 3} days of analysis.
+                          Changes across {sentimentTarget.track_days ?? 3} days of checking.
                         </p>
                       </div>
                       {snapshotsQuery.data?.data.length ? (
@@ -3027,11 +3044,11 @@ export default function NewsWorkspace() {
                     ) : null}
                     {snapshotsQuery.isLoading ? (
                       <div className="flex h-40 items-center justify-center text-muted-foreground">
-                        <Loader2 className="mr-2 size-4 animate-spin" /> Loading snapshots
+                        <Loader2 className="mr-2 size-4 animate-spin" /> Loading history
                       </div>
                     ) : snapshotsQuery.isError ? (
                       <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-                        Snapshot history could not be loaded.
+                        The history could not be loaded. Close this and open the post again.
                       </div>
                     ) : snapshotsQuery.data?.data.length ? (
                       <div className="space-y-6">
@@ -3050,7 +3067,7 @@ export default function NewsWorkspace() {
                       </div>
                     ) : (
                       <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                        Waiting for the first comprehensive-analysis snapshot.
+                        Waiting for the first check.
                       </div>
                     )}
                   </section>
@@ -3073,27 +3090,27 @@ export default function NewsWorkspace() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="detail-summary">Summary</Label>
+                      <Label htmlFor="detail-summary">What people are saying</Label>
                       <Textarea
                         id="detail-summary"
-                        value={sentimentTarget.summary || "No summary provided."}
+                        value={sentimentTarget.summary || "No summary yet."}
                         readOnly
                         rows={8}
                         className="rounded-3xl bg-muted/40 leading-6"
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="detail-reco">Recommended action</Label>
+                      <Label htmlFor="detail-reco">What we suggest</Label>
                       <Textarea
                         id="detail-reco"
-                        value={sentimentTarget.reco_action || "No recommendation provided."}
+                        value={sentimentTarget.reco_action || "No suggestion yet."}
                         readOnly
                         rows={5}
                         className="rounded-3xl bg-muted/40 leading-6"
                       />
                     </div>
                     <div>
-                      <p className="text-sm font-medium">Main themes</p>
+                      <p className="text-sm font-medium">Main topics</p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {(sentimentTarget.main_themes ?? []).map((theme) => (
                           <Badge key={theme} variant="outline" className="rounded-full">
@@ -3112,7 +3129,7 @@ export default function NewsWorkspace() {
                           className="w-full rounded-2xl flex items-center justify-between px-4 py-2 border-border/70 hover:bg-muted/50 transition-colors"
                         >
                           <span className="font-semibold text-sm">
-                            {showAdvancedReport ? "Hide Analysis Report" : "Show Analysis Report"}
+                            {showAdvancedReport ? "Less detail" : "More detail"}
                           </span>
                           <span className="text-xs text-muted-foreground">
                             {showAdvancedReport ? "▲" : "▼"}
@@ -3128,7 +3145,7 @@ export default function NewsWorkspace() {
                               {sentimentTarget.sentiment.reaction_tone && (
                                 <div className="space-y-1">
                                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
-                                    Reaction Tone
+                                    Reaction tone
                                   </p>
                                   <Badge className="rounded-full font-medium capitalize">
                                     {sentimentTarget.sentiment.reaction_tone}
@@ -3138,20 +3155,20 @@ export default function NewsWorkspace() {
                               {sentimentTarget.sentiment.signal_alignment && (
                                 <div className="space-y-1">
                                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
-                                    Signal Alignment
+                                    Comments vs reactions
                                   </p>
                                   <Badge
                                     variant="secondary"
-                                    className="rounded-full font-medium capitalize"
+                                    className="h-auto rounded-full font-medium whitespace-normal"
                                   >
-                                    {sentimentTarget.sentiment.signal_alignment}
+                                    {agreementLabel(sentimentTarget.sentiment.signal_alignment)}
                                   </Badge>
                                 </div>
                               )}
                               {sentimentTarget.sentiment.dominant_reaction && (
                                 <div className="space-y-1">
                                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
-                                    Dominant Reaction
+                                    Most common reaction
                                   </p>
                                   <span className="text-sm font-semibold capitalize text-foreground">
                                     {sentimentTarget.sentiment.dominant_reaction}
@@ -3167,16 +3184,16 @@ export default function NewsWorkspace() {
                               {sentimentTarget.sentiment.reaction_data_consistent !== undefined && (
                                 <div className="space-y-1 col-span-2 sm:col-span-1">
                                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
-                                    Data Consistent
+                                    Reaction numbers
                                   </p>
                                   <span className="text-sm font-semibold flex items-center gap-1.5">
                                     {sentimentTarget.sentiment.reaction_data_consistent ? (
                                       <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                                        <CheckCircle2 className="size-3.5" /> Consistent
+                                        <CheckCircle2 className="size-3.5" /> Add up
                                       </span>
                                     ) : (
                                       <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400">
-                                        <AlertTriangle className="size-3.5" /> Inconsistent
+                                        <AlertTriangle className="size-3.5" /> Do not add up
                                       </span>
                                     )}
                                   </span>
@@ -3187,7 +3204,7 @@ export default function NewsWorkspace() {
                             {sentimentTarget.sentiment.reaction_summary && (
                               <div className="space-y-1.5 rounded-2xl bg-muted/30 p-3.5 border border-border/40">
                                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
-                                  Reaction Summary
+                                  About the reactions
                                 </p>
                                 <p className="text-xs text-muted-foreground leading-relaxed italic">
                                   "{sentimentTarget.sentiment.reaction_summary}"
@@ -3202,18 +3219,13 @@ export default function NewsWorkspace() {
 
                   <div className="space-y-3 rounded-3xl border border-border/70 bg-muted/30 p-4">
                     <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                      Record info
+                      About this post
                     </p>
                     <div className="mt-3 space-y-3 text-sm">
                       {(
                         [
-                          { label: "User ID", value: String(sentimentTarget.user_id) },
                           { label: "Created", value: formatDate(sentimentTarget.created_at) },
                           { label: "Updated", value: formatDate(sentimentTarget.updated_at) },
-                          {
-                            label: "Risk level",
-                            value: formatRiskValue(sentimentTarget.sentiment?.risk_level),
-                          },
                           {
                             label: "Total comments",
                             value: String(
@@ -3250,7 +3262,7 @@ export default function NewsWorkspace() {
                         Object.keys(sentimentTarget.reactions).length > 0 && (
                           <div className="border-t border-border/70 pt-3 mt-3 space-y-2">
                             <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-                              Reactions Breakdown
+                              Reactions
                             </p>
                             <div className="grid grid-cols-2 gap-2 text-xs font-mono">
                               {Object.entries(sentimentTarget.reactions).map(
@@ -3269,7 +3281,7 @@ export default function NewsWorkspace() {
                 </div>
               </div>
 
-              <DialogFooter className="shrink-0 sm:items-center">
+              <DialogFooter className="border-t border-border/70 pt-4 sm:flex-wrap sm:items-center">
                 <Button variant="outline" type="button" onClick={() => setSentimentTarget(null)}>
                   Close
                 </Button>
@@ -3305,13 +3317,21 @@ export default function NewsWorkspace() {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : null}
-                <Button
-                  variant="ghost"
-                  type="button"
-                  onClick={() => openEditorFromDetails(sentimentTarget)}
-                >
-                  Edit story
-                </Button>
+                {meQuery.data?.id === sentimentTarget.user_id ? (
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    onClick={() => openEditorFromDetails(sentimentTarget)}
+                  >
+                    Fix details
+                  </Button>
+                ) : meQuery.data ? (
+                  <p className="text-xs text-muted-foreground">
+                    {sentimentTarget.user_id === null
+                      ? "Posts added automatically cannot be edited."
+                      : "Only the person who added this post can edit it."}
+                  </p>
+                ) : null}
                 {isMonitoringOngoing(sentimentTarget) ? (
                   <Button
                     variant="outline"
@@ -3320,7 +3340,7 @@ export default function NewsWorkspace() {
                     onClick={() => setStopTarget(sentimentTarget)}
                   >
                     <Square className="size-3.5 fill-current" />
-                    Stop monitoring
+                    Stop checking
                   </Button>
                 ) : null}
                 <Button
@@ -3332,10 +3352,10 @@ export default function NewsWorkspace() {
                   }}
                 >
                   <Trash2 className="size-4" />
-                  Delete story
+                  Delete post
                 </Button>
               </DialogFooter>
-            </div>
+            </>
           )}
         </DialogContent>
       </Dialog>
@@ -3349,11 +3369,11 @@ export default function NewsWorkspace() {
           {deleteTarget && (
             <>
               <AlertDialogHeader>
-                <AlertDialogTitle>Delete this news item?</AlertDialogTitle>
+                <AlertDialogTitle>Delete this post?</AlertDialogTitle>
                 <AlertDialogDescription>
                   This removes{" "}
                   <span className="font-medium text-foreground">{deleteTarget.title}</span> from the
-                  dashboard.
+                  list.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -3365,7 +3385,7 @@ export default function NewsWorkspace() {
                   {deleteMutation.isPending ? (
                     <Loader2 className="size-4 animate-spin" />
                   ) : (
-                    "Delete story"
+                    "Delete post"
                   )}
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -3379,17 +3399,16 @@ export default function NewsWorkspace() {
           {stopTarget ? (
             <>
               <AlertDialogHeader>
-                <AlertDialogTitle>Stop comprehensive monitoring?</AlertDialogTitle>
+                <AlertDialogTitle>Stop checking this post?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  No new rounds will be scheduled for{" "}
-                  <span className="font-medium text-foreground">{stopTarget.title}</span>. Existing
-                  sentiment and reaction history will remain available. This action cannot be
-                  resumed yet.
+                  No more checks will run for{" "}
+                  <span className="font-medium text-foreground">{stopTarget.title}</span>. Results so
+                  far are kept. You cannot start the checks again.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel disabled={stopMonitoringMutation.isPending}>
-                  Keep monitoring
+                  Keep checking
                 </AlertDialogCancel>
                 <AlertDialogAction
                   variant="destructive"
@@ -3404,7 +3423,7 @@ export default function NewsWorkspace() {
                   ) : (
                     <Square className="size-3.5 fill-current" />
                   )}
-                  Stop monitoring
+                  Stop checking
                 </AlertDialogAction>
               </AlertDialogFooter>
             </>
